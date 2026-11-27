@@ -1,0 +1,332 @@
+#include "vt_screen.hpp"
+
+#include "../vt_ids.hpp"
+
+namespace ui
+{
+	namespace
+	{
+		using seeder::Alarm;
+		using seeder::Command;
+		using seeder::Motion;
+		using seeder::SeqState;
+		using texts::Id;
+
+		constexpr std::uint32_t REJECT_SHOW_MS = 4000;
+
+		int count_bits(std::uint32_t v)
+		{
+			int n = 0;
+			while (0 != v)
+			{
+				v &= (v - 1);
+				n++;
+			}
+			return n;
+		}
+	} // namespace
+
+	void VtScreen::on_connected()
+	{
+		sentStrings.clear();
+		sentNumbers.clear();
+		sentColours.clear();
+		activeMask = 0;
+		if (0 == wantedMask)
+		{
+			wantedMask = vt_ids::MASK_MAIN;
+		}
+	}
+
+	void VtScreen::show_message(const char *utf8, std::uint32_t nowMs, std::uint32_t durationMs)
+	{
+		message = utf8;
+		messageUntilMs = nowMs + durationMs;
+	}
+
+	void VtScreen::put_string(Sink &sink, std::uint16_t id, const std::string &utf8, std::size_t length)
+	{
+		const std::string encoded = texts::to_vt(language, utf8, length);
+		auto it = sentStrings.find(id);
+		if (((it == sentStrings.end()) || (it->second != encoded)) && sink.change_string(id, encoded))
+		{
+			sentStrings[id] = encoded;
+		}
+	}
+
+	void VtScreen::put_number(Sink &sink, std::uint16_t id, std::uint32_t value)
+	{
+		auto it = sentNumbers.find(id);
+		if (((it == sentNumbers.end()) || (it->second != value)) && sink.change_number(id, value))
+		{
+			sentNumbers[id] = value;
+		}
+	}
+
+	void VtScreen::put_background(Sink &sink, std::uint16_t id, std::uint8_t colour)
+	{
+		auto it = sentColours.find(id);
+		if (((it == sentColours.end()) || (it->second != colour)) && sink.change_background(id, colour))
+		{
+			sentColours[id] = colour;
+		}
+	}
+
+	void VtScreen::set_mask(Sink &sink, std::uint16_t mask)
+	{
+		if ((mask != activeMask) && sink.change_active_mask(mask))
+		{
+			activeMask = mask;
+		}
+	}
+
+	void VtScreen::refresh(const ScreenInput &in, Sink &sink)
+	{
+		const auto L = language;
+		const auto &st = in.status;
+		if (0 == wantedMask)
+		{
+			wantedMask = vt_ids::MASK_MAIN;
+		}
+
+		// --- режим и връзка с TC
+		const bool isAuto = (seeder::Mode::Auto == st.mode);
+		put_string(sink, vt_ids::STR_MODE, texts::get(L, isAuto ? Id::ModeAuto : Id::ModeManual), vt_ids::STR_MODE_LEN);
+		put_background(sink, vt_ids::STR_MODE, isAuto ? COLOUR_LIME : COLOUR_YELLOW);
+		put_string(sink, vt_ids::STR_TC, texts::get(L, st.tcConnected ? Id::TcConnected : Id::TcNone), vt_ids::STR_TC_LEN);
+
+		// --- положение на сеялката
+		Id pos;
+		if (in.inputs.raised && in.inputs.lowered)
+		{
+			pos = Id::PosSensorError;
+		}
+		else if (Motion::Lift == st.motion)
+		{
+			pos = Id::PosLifting;
+		}
+		else if (Motion::Lower == st.motion)
+		{
+			pos = Id::PosLowering;
+		}
+		else if (in.inputs.raised)
+		{
+			pos = Id::PosRaised;
+		}
+		else if (in.inputs.lowered)
+		{
+			pos = Id::PosLowered;
+		}
+		else
+		{
+			pos = Id::PosMiddle;
+		}
+		put_string(sink, vt_ids::STR_POSITION, texts::get(L, pos), vt_ids::STR_POSITION_LEN);
+
+		// --- крила
+		Id wings;
+		if (in.inputs.wingsIn && in.inputs.wingsOut)
+		{
+			wings = Id::PosSensorError;
+		}
+		else if (Motion::WingsIn == st.motion)
+		{
+			wings = Id::WingsFolding;
+		}
+		else if (Motion::WingsOut == st.motion)
+		{
+			wings = Id::WingsUnfolding;
+		}
+		else if (in.inputs.wingsIn)
+		{
+			wings = Id::WingsIn;
+		}
+		else if (in.inputs.wingsOut)
+		{
+			wings = Id::WingsOut;
+		}
+		else
+		{
+			wings = Id::WingsMiddle;
+		}
+		put_string(sink, vt_ids::STR_WINGS, texts::get(L, wings), vt_ids::STR_WINGS_LEN);
+
+		// --- автоматичен цикъл
+		Id seq = Id::SeqManual;
+		if (isAuto)
+		{
+			switch (st.seq)
+			{
+				case SeqState::Idle:
+					seq = Id::SeqIdle;
+					break;
+				case SeqState::Working:
+					seq = Id::SeqWorking;
+					break;
+				case SeqState::WaitA:
+					seq = Id::SeqWaitA;
+					break;
+				case SeqState::Lifting:
+					seq = Id::SeqLifting;
+					break;
+				case SeqState::Turning:
+					seq = Id::SeqTurning;
+					break;
+				case SeqState::Lowering:
+					seq = Id::SeqLowering;
+					break;
+				case SeqState::Ready:
+					seq = Id::SeqReady;
+					break;
+			}
+		}
+		put_string(sink, vt_ids::STR_SEQUENCE, texts::get(L, seq), vt_ids::STR_SEQUENCE_LEN);
+
+		// --- секции: зелено = работи, жълто = поискана, но блокирана, сиво = изключена
+		const std::uint16_t sectionIds[2] = { vt_ids::STR_SECTION1, vt_ids::STR_SECTION2 };
+		const std::uint16_t sectionLens[2] = { vt_ids::STR_SECTION1_LEN, vt_ids::STR_SECTION2_LEN };
+		const Id sectionNames[2] = { Id::Section1, Id::Section2 };
+		for (int i = 0; i < 2; i++)
+		{
+			const bool on = in.outputs.clutch[i];
+			const bool wanted = isAuto ? (in.tc.connected && in.tc.section[i]) : st.manualSection[i];
+			std::string label = texts::get(L, sectionNames[i]);
+			label += " ";
+			label += texts::get(L, on ? Id::SectionOn : Id::SectionOff);
+			put_string(sink, sectionIds[i], label, sectionLens[i]);
+			put_background(sink, sectionIds[i], on ? COLOUR_LIME : (wanted ? COLOUR_YELLOW : COLOUR_SILVER));
+		}
+
+		// --- вентилатор, бункер, ботуши
+		const float rpm = (in.inputs.fanRpm > 0.0f) ? in.inputs.fanRpm : 0.0f;
+		put_number(sink, vt_ids::NUM_FAN_RPM, static_cast<std::uint32_t>(rpm + 0.5f));
+		const bool fanLow = (0 != (st.activeAlarms & seeder::alarm_bit(Alarm::FanLow)));
+		put_background(sink, vt_ids::NUM_FAN_RPM, fanLow ? COLOUR_RED : COLOUR_BLACK);
+
+		put_string(sink, vt_ids::STR_HOPPER, texts::get(L, in.inputs.hopperEmpty ? Id::HopperEmpty : Id::Ok), vt_ids::STR_HOPPER_LEN);
+		put_background(sink, vt_ids::STR_HOPPER, in.inputs.hopperEmpty ? COLOUR_RED : COLOUR_BLACK);
+
+		Id boots = Id::Ok;
+		if (in.inputs.blockedLeft && in.inputs.blockedRight)
+		{
+			boots = Id::BlockedBoth;
+		}
+		else if (in.inputs.blockedLeft)
+		{
+			boots = Id::BlockedLeft;
+		}
+		else if (in.inputs.blockedRight)
+		{
+			boots = Id::BlockedRight;
+		}
+		put_string(sink, vt_ids::STR_BOOTS, texts::get(L, boots), vt_ids::STR_BOOTS_LEN);
+		put_background(sink, vt_ids::STR_BOOTS, (Id::Ok == boots) ? COLOUR_BLACK : COLOUR_RED);
+
+		// --- съобщение: отказана команда > временно съобщение > първата активна аларма
+		std::string msg;
+		if ((seeder::Reject::None != st.lastReject) && ((in.nowMs - st.lastRejectMs) < REJECT_SHOW_MS))
+		{
+			msg = texts::reject(L, st.lastReject);
+		}
+		else if (!message.empty() && (static_cast<std::int32_t>(messageUntilMs - in.nowMs) > 0))
+		{
+			msg = message;
+		}
+		else
+		{
+			for (std::uint8_t a = 0; a < static_cast<std::uint8_t>(Alarm::Count); a++)
+			{
+				if (0 != (st.activeAlarms & (1u << a)))
+				{
+					msg = "! ";
+					msg += texts::alarm(L, static_cast<Alarm>(a));
+					break;
+				}
+			}
+		}
+		put_string(sink, vt_ids::STR_MESSAGE, msg, vt_ids::STR_MESSAGE_LEN);
+
+		// --- полета в настройките (стойност във VT = параметър - отместване)
+		for (const auto &field : vt_ids::SETTING_FIELDS)
+		{
+			const std::int32_t vtValue = in.params.get(field.param) - field.vtOffset;
+			put_number(sink, field.objectId, static_cast<std::uint32_t>(vtValue));
+		}
+
+		// --- аларма: нова непотвърдена аларма отваря алармения екран
+		if (0 != st.unackedAlarms)
+		{
+			int first = -1;
+			for (std::uint8_t a = 0; a < static_cast<std::uint8_t>(Alarm::Count); a++)
+			{
+				if (0 != (st.unackedAlarms & (1u << a)))
+				{
+					first = a;
+					break;
+				}
+			}
+			put_string(sink, vt_ids::STR_ALARM_TEXT, texts::alarm(L, static_cast<Alarm>(first)), vt_ids::STR_ALARM_TEXT_LEN);
+			put_string(sink,
+			           vt_ids::STR_ALARM_MORE,
+			           (count_bits(st.unackedAlarms) > 1) ? texts::get(L, Id::MoreAlarms) : "",
+			           vt_ids::STR_ALARM_MORE_LEN);
+			set_mask(sink, vt_ids::MASK_ALARM);
+		}
+		else
+		{
+			set_mask(sink, wantedMask);
+		}
+	}
+
+	seeder::Command VtScreen::on_soft_key(std::uint16_t objectId, Sink &sink)
+	{
+		switch (objectId)
+		{
+			case vt_ids::KEY_LIFT:
+				return Command::Lift;
+			case vt_ids::KEY_LOWER:
+				return Command::Lower;
+			case vt_ids::KEY_STOP:
+				return Command::Stop;
+			case vt_ids::KEY_MODE:
+				return Command::ToggleMode;
+			case vt_ids::KEY_SECTION1:
+				return Command::ToggleSection1;
+			case vt_ids::KEY_SECTION2:
+				return Command::ToggleSection2;
+			case vt_ids::KEY_WINGS_IN:
+				return Command::WingsIn;
+			case vt_ids::KEY_WINGS_OUT:
+				return Command::WingsOut;
+			case vt_ids::KEY_SETTINGS:
+				wantedMask = vt_ids::MASK_SETTINGS;
+				set_mask(sink, wantedMask);
+				return Command::None;
+			case vt_ids::KEY_BACK:
+				wantedMask = vt_ids::MASK_MAIN;
+				set_mask(sink, wantedMask);
+				return Command::None;
+			case vt_ids::KEY_ACK:
+				return Command::AckAlarms;
+			default:
+				return Command::None;
+		}
+	}
+
+	ParamChange VtScreen::on_numeric_change(std::uint16_t objectId, std::uint32_t vtValue)
+	{
+		ParamChange change;
+		for (const auto &field : vt_ids::SETTING_FIELDS)
+		{
+			if (field.objectId == objectId)
+			{
+				sentNumbers[objectId] = vtValue; // терминалът вече показва тази стойност
+				change.valid = true;
+				change.id = field.param;
+				change.value = static_cast<std::int32_t>(vtValue) + field.vtOffset;
+				break;
+			}
+		}
+		return change;
+	}
+} // namespace ui

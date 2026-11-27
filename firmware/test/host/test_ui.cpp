@@ -1,0 +1,298 @@
+// Тестове на VT екрана и текстовете (на компютър, без ESP-IDF и без терминал).
+#include "ui/texts.hpp"
+#include "ui/vt_screen.hpp"
+#include "vt_ids.hpp"
+
+#include <cstdio>
+#include <map>
+#include <string>
+
+namespace
+{
+	int failures = 0;
+
+#define CHECK(cond)                                                       \
+	do                                                                    \
+	{                                                                     \
+		if (!(cond))                                                      \
+		{                                                                 \
+			std::printf("  FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+			failures++;                                                   \
+		}                                                                 \
+	} while (0)
+
+	std::size_t utf8_length(const char *s)
+	{
+		std::size_t n = 0;
+		for (; *s; s++)
+		{
+			if ((static_cast<unsigned char>(*s) & 0xC0) != 0x80)
+			{
+				n++;
+			}
+		}
+		return n;
+	}
+
+	class FakeSink : public ui::Sink
+	{
+	public:
+		bool change_string(std::uint16_t id, const std::string &v) override
+		{
+			strings[id] = v;
+			sends++;
+			return online;
+		}
+		bool change_number(std::uint16_t id, std::uint32_t v) override
+		{
+			numbers[id] = v;
+			sends++;
+			return online;
+		}
+		bool change_background(std::uint16_t id, std::uint8_t c) override
+		{
+			colours[id] = c;
+			sends++;
+			return online;
+		}
+		bool change_active_mask(std::uint16_t m) override
+		{
+			mask = m;
+			sends++;
+			return online;
+		}
+		std::map<std::uint16_t, std::string> strings;
+		std::map<std::uint16_t, std::uint32_t> numbers;
+		std::map<std::uint16_t, std::uint8_t> colours;
+		std::uint16_t mask = 0;
+		int sends = 0;
+		bool online = true;
+	};
+
+	void test_text_lengths()
+	{
+		std::printf("text lengths\n");
+		using texts::Id;
+		struct Limit
+		{
+			Id first;
+			Id last;
+			std::size_t max;
+		};
+		const Limit limits[] = {
+			{ Id::ModeAuto, Id::ModeManual, vt_ids::STR_MODE_LEN },
+			{ Id::TcConnected, Id::TcNone, vt_ids::STR_TC_LEN },
+			{ Id::PosRaised, Id::WingsUnfolding, vt_ids::STR_POSITION_LEN },
+			{ Id::SeqManual, Id::SeqReady, vt_ids::STR_SEQUENCE_LEN },
+			{ Id::Ok, Id::BlockedBoth, vt_ids::STR_HOPPER_LEN },
+			{ Id::MoreAlarms, Id::MoreAlarms, vt_ids::STR_ALARM_MORE_LEN },
+			{ Id::AppliesAfterRestart, Id::AppliesAfterRestart, vt_ids::STR_MESSAGE_LEN },
+		};
+		for (auto lang : { texts::Lang::Bg, texts::Lang::En })
+		{
+			for (const auto &l : limits)
+			{
+				for (int i = static_cast<int>(l.first); i <= static_cast<int>(l.last); i++)
+				{
+					const char *t = texts::get(lang, static_cast<Id>(i));
+					if (utf8_length(t) > l.max)
+					{
+						std::printf("  too long (%zu > %zu): %s\n", utf8_length(t), l.max, t);
+						failures++;
+					}
+				}
+			}
+			// секция: "ДЯСНА ИЗКЛ"
+			for (auto name : { Id::Section1, Id::Section2 })
+			{
+				for (auto state : { Id::SectionOn, Id::SectionOff })
+				{
+					CHECK(utf8_length(texts::get(lang, name)) + 1 + utf8_length(texts::get(lang, state)) <= vt_ids::STR_SECTION1_LEN);
+				}
+			}
+			for (int a = 0; a < static_cast<int>(seeder::Alarm::Count); a++)
+			{
+				const char *t = texts::alarm(lang, static_cast<seeder::Alarm>(a));
+				CHECK(utf8_length(t) <= vt_ids::STR_ALARM_TEXT_LEN);
+				CHECK(utf8_length(t) + 2 <= vt_ids::STR_MESSAGE_LEN);
+			}
+			for (int r = 0; r <= static_cast<int>(seeder::Reject::SensorConflict); r++)
+			{
+				CHECK(utf8_length(texts::reject(lang, static_cast<seeder::Reject>(r))) <= vt_ids::STR_MESSAGE_LEN);
+			}
+		}
+	}
+
+	void test_encoding()
+	{
+		std::printf("encoding\n");
+		const std::string a = texts::to_vt(texts::Lang::Bg, "АБВ аяЁё№", 12);
+		CHECK(a.size() == 12);
+		CHECK(static_cast<unsigned char>(a[0]) == 0xB0); // А
+		CHECK(static_cast<unsigned char>(a[1]) == 0xB1); // Б
+		CHECK(static_cast<unsigned char>(a[2]) == 0xB2); // В
+		CHECK(a[3] == ' ');
+		CHECK(static_cast<unsigned char>(a[4]) == 0xD0); // а
+		CHECK(static_cast<unsigned char>(a[5]) == 0xEF); // я
+		CHECK(static_cast<unsigned char>(a[6]) == 0xA1); // Ё
+		CHECK(static_cast<unsigned char>(a[7]) == 0xF1); // ё
+		CHECK(static_cast<unsigned char>(a[8]) == 0xF0); // №
+		CHECK(a.substr(9) == "   ");
+		CHECK(texts::to_vt(texts::Lang::En, "LONG TEXT", 4) == "LONG");
+		CHECK(texts::to_vt(texts::Lang::Bg, "Ъ", 1) == std::string(1, static_cast<char>(0xCA)));
+	}
+
+	ui::ScreenInput base_input()
+	{
+		ui::ScreenInput in;
+		in.nowMs = 10000;
+		in.inputs.lowered = true;
+		in.inputs.wingsOut = true;
+		in.inputs.fanRpm = 3200.4f;
+		return in;
+	}
+
+	void test_refresh_and_cache()
+	{
+		std::printf("refresh / cache\n");
+		ui::VtScreen screen(texts::Lang::Bg);
+		FakeSink sink;
+		screen.on_connected();
+		auto in = base_input();
+		screen.refresh(in, sink);
+		CHECK(sink.mask == vt_ids::MASK_MAIN);
+		CHECK(sink.strings[vt_ids::STR_POSITION] == texts::to_vt(texts::Lang::Bg, "ДОЛУ", vt_ids::STR_POSITION_LEN));
+		CHECK(sink.strings[vt_ids::STR_MODE] == texts::to_vt(texts::Lang::Bg, "РЪЧЕН", vt_ids::STR_MODE_LEN));
+		CHECK(sink.numbers[vt_ids::NUM_FAN_RPM] == 3200);
+		CHECK(sink.numbers[vt_ids::IN_OffsetXMm] == static_cast<std::uint32_t>(-1500 + 20000));
+		CHECK(sink.numbers[vt_ids::IN_TurnBMs] == 8000);
+		CHECK(sink.colours[vt_ids::STR_SECTION1] == ui::COLOUR_SILVER);
+
+		const int before = sink.sends;
+		screen.refresh(in, sink);
+		CHECK(sink.sends == before); // нищо не е променено – нищо не се изпраща
+
+		in.outputs.clutch[0] = true;
+		screen.refresh(in, sink);
+		CHECK(sink.colours[vt_ids::STR_SECTION1] == ui::COLOUR_LIME);
+		CHECK(sink.strings[vt_ids::STR_SECTION1] == texts::to_vt(texts::Lang::Bg, "ЛЯВА ВКЛ", vt_ids::STR_SECTION1_LEN));
+		CHECK(sink.sends == before + 2);
+
+		// след повторно свързване се изпраща всичко
+		screen.on_connected();
+		const int beforeReconnect = sink.sends;
+		screen.refresh(in, sink);
+		CHECK(sink.sends > beforeReconnect + 20);
+	}
+
+	void test_offline_retry()
+	{
+		std::printf("offline retry\n");
+		ui::VtScreen screen(texts::Lang::En);
+		FakeSink sink;
+		sink.online = false;
+		screen.on_connected();
+		auto in = base_input();
+		screen.refresh(in, sink);
+		const int first = sink.sends;
+		screen.refresh(in, sink);
+		CHECK(sink.sends == 2 * first); // неуспешните се опитват отново
+		sink.online = true;
+		screen.refresh(in, sink);
+		const int ok = sink.sends;
+		screen.refresh(in, sink);
+		CHECK(sink.sends == ok);
+	}
+
+	void test_keys_and_masks()
+	{
+		std::printf("keys / masks\n");
+		ui::VtScreen screen(texts::Lang::Bg);
+		FakeSink sink;
+		screen.on_connected();
+		auto in = base_input();
+		screen.refresh(in, sink);
+		CHECK(screen.on_soft_key(vt_ids::KEY_LIFT, sink) == seeder::Command::Lift);
+		CHECK(screen.on_soft_key(vt_ids::KEY_STOP, sink) == seeder::Command::Stop);
+		CHECK(screen.on_soft_key(vt_ids::KEY_SECTION2, sink) == seeder::Command::ToggleSection2);
+		CHECK(screen.on_soft_key(vt_ids::KEY_SETTINGS, sink) == seeder::Command::None);
+		CHECK(sink.mask == vt_ids::MASK_SETTINGS);
+		screen.refresh(in, sink);
+		CHECK(sink.mask == vt_ids::MASK_SETTINGS); // остава в настройките
+
+		// аларма отваря алармения екран
+		in.status.activeAlarms = seeder::alarm_bit(seeder::Alarm::HopperEmpty) | seeder::alarm_bit(seeder::Alarm::FanLow);
+		in.status.unackedAlarms = in.status.activeAlarms;
+		screen.refresh(in, sink);
+		CHECK(sink.mask == vt_ids::MASK_ALARM);
+		CHECK(sink.strings[vt_ids::STR_ALARM_TEXT] == texts::to_vt(texts::Lang::Bg, "Празен бункер", vt_ids::STR_ALARM_TEXT_LEN));
+		CHECK(sink.strings[vt_ids::STR_ALARM_MORE] == texts::to_vt(texts::Lang::Bg, "+ още аларми", vt_ids::STR_ALARM_MORE_LEN));
+		CHECK(screen.on_soft_key(vt_ids::KEY_ACK, sink) == seeder::Command::AckAlarms);
+		in.status.unackedAlarms = 0;
+		screen.refresh(in, sink);
+		CHECK(sink.mask == vt_ids::MASK_SETTINGS); // връща се където е бил
+		CHECK(sink.strings[vt_ids::STR_MESSAGE] == texts::to_vt(texts::Lang::Bg, "! Празен бункер", vt_ids::STR_MESSAGE_LEN));
+
+		screen.on_soft_key(vt_ids::KEY_BACK, sink);
+		CHECK(sink.mask == vt_ids::MASK_MAIN);
+	}
+
+	void test_numeric_input()
+	{
+		std::printf("numeric input\n");
+		ui::VtScreen screen(texts::Lang::Bg);
+		FakeSink sink;
+		auto change = screen.on_numeric_change(vt_ids::IN_OffsetXMm, 20000 - 2500);
+		CHECK(change.valid);
+		CHECK(change.id == seeder::ParamId::OffsetXMm);
+		CHECK(change.value == -2500);
+		change = screen.on_numeric_change(vt_ids::IN_WaitAMs, 1200);
+		CHECK(change.valid && change.id == seeder::ParamId::WaitAMs && change.value == 1200);
+		change = screen.on_numeric_change(vt_ids::NUM_FAN_RPM, 5);
+		CHECK(!change.valid);
+
+		// стойност извън границите се коригира и изпраща обратно
+		screen.on_connected();
+		seeder::Params params;
+		change = screen.on_numeric_change(vt_ids::IN_LiftMaxMs, 500); // минимумът е 1000
+		params.set(change.id, change.value);
+		auto in = base_input();
+		in.params = params;
+		screen.refresh(in, sink);
+		CHECK(sink.numbers[vt_ids::IN_LiftMaxMs] == 1000);
+	}
+
+	void test_reject_message()
+	{
+		std::printf("reject message\n");
+		ui::VtScreen screen(texts::Lang::En);
+		FakeSink sink;
+		screen.on_connected();
+		auto in = base_input();
+		in.status.lastReject = seeder::Reject::NotLowered;
+		in.status.lastRejectMs = in.nowMs - 100;
+		screen.refresh(in, sink);
+		CHECK(sink.strings[vt_ids::STR_MESSAGE] == texts::to_vt(texts::Lang::En, "Sections: seeder is not lowered", vt_ids::STR_MESSAGE_LEN));
+		in.nowMs += 5000;
+		screen.refresh(in, sink);
+		CHECK(sink.strings[vt_ids::STR_MESSAGE] == std::string(vt_ids::STR_MESSAGE_LEN, ' '));
+	}
+} // namespace
+
+int main()
+{
+	test_text_lengths();
+	test_encoding();
+	test_refresh_and_cache();
+	test_offline_retry();
+	test_keys_and_masks();
+	test_numeric_input();
+	test_reject_message();
+	if (0 == failures)
+	{
+		std::printf("ALL UI TESTS PASSED\n");
+		return 0;
+	}
+	std::printf("%d FAILURE(S)\n", failures);
+	return 1;
+}

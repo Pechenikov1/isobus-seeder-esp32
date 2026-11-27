@@ -1,0 +1,232 @@
+#include "isobus_app.hpp"
+
+#include "../app_events.hpp"
+#include "../board.hpp"
+#include "../io.hpp"
+#include "../vt_ids.hpp"
+
+#include "isobus/hardware_integration/can_hardware_interface.hpp"
+#include "isobus/hardware_integration/twai_plugin.hpp"
+#include "isobus/isobus/can_NAME.hpp"
+#include "isobus/isobus/can_network_manager.hpp"
+#include "isobus/isobus/can_partnered_control_function.hpp"
+#include "isobus/isobus/can_stack_logger.hpp"
+#include "isobus/isobus/isobus_virtual_terminal_client.hpp"
+
+#include "driver/twai.h"
+#include "esp_log.h"
+#include "esp_mac.h"
+
+#include <cstdio>
+#include <memory>
+#include <string>
+
+extern "C" const std::uint8_t pool_bg_start[] asm("_binary_object_pool_bg_iop_start");
+extern "C" const std::uint8_t pool_bg_end[] asm("_binary_object_pool_bg_iop_end");
+extern "C" const std::uint8_t pool_en_start[] asm("_binary_object_pool_en_iop_start");
+extern "C" const std::uint8_t pool_en_end[] asm("_binary_object_pool_en_iop_end");
+
+namespace isobus_app
+{
+	namespace
+	{
+		constexpr const char *TAG = "isobus";
+
+		/// Код на производител. 1407 е тестовият код от примерите на AgIsoStack++.
+		/// За серийно производство се взема собствен код от AEF/SAE.
+		constexpr std::uint16_t MANUFACTURER_CODE = 1407;
+
+		// TWAIPlugin пази указатели към тези структури – трябва да са статични
+		twai_general_config_t twaiGeneral = TWAI_GENERAL_CONFIG_DEFAULT(board::CAN_TX_PIN, board::CAN_RX_PIN, TWAI_MODE_NORMAL);
+		twai_timing_config_t twaiTiming = TWAI_TIMING_CONFIG_250KBITS(); // ISOBUS = 250 kbit/s
+		twai_filter_config_t twaiFilter = TWAI_FILTER_CONFIG_ACCEPT_ALL();
+
+		std::shared_ptr<isobus::CANHardwarePlugin> canDriver;
+		std::shared_ptr<isobus::InternalControlFunction> internalCf;
+		std::shared_ptr<isobus::PartneredControlFunction> vtPartner;
+		std::shared_ptr<isobus::PartneredControlFunction> tcPartner;
+		std::shared_ptr<isobus::VirtualTerminalClient> vtClient;
+		tc_link::TcLink tcLink;
+		dm1::Dm1 dm1Instance;
+		char serialNumber[16] = "0";
+
+		class EspLogger : public isobus::CANStackLogger
+		{
+		public:
+			void sink_CAN_stack_log(CANStackLogger::LoggingLevel level, const std::string &text) override
+			{
+				switch (level)
+				{
+					case LoggingLevel::Debug:
+						ESP_LOGD("agiso", "%s", text.c_str());
+						break;
+					case LoggingLevel::Info:
+						ESP_LOGI("agiso", "%s", text.c_str());
+						break;
+					case LoggingLevel::Warning:
+						ESP_LOGW("agiso", "%s", text.c_str());
+						break;
+					default:
+						ESP_LOGE("agiso", "%s", text.c_str());
+						break;
+				}
+			}
+		};
+		EspLogger logger;
+
+		class VtSink : public ui::Sink
+		{
+		public:
+			bool change_string(std::uint16_t objectId, const std::string &vtEncoded) override
+			{
+				return vt_connected() && vtClient->send_change_string_value(objectId, vtEncoded);
+			}
+			bool change_number(std::uint16_t objectId, std::uint32_t value) override
+			{
+				return vt_connected() && vtClient->send_change_numeric_value(objectId, value);
+			}
+			bool change_background(std::uint16_t objectId, std::uint8_t colour) override
+			{
+				return vt_connected() && vtClient->send_change_background_colour(objectId, colour);
+			}
+			bool change_active_mask(std::uint16_t maskId) override
+			{
+				return vt_connected() && vtClient->send_change_active_mask(vt_ids::WORKING_SET, maskId);
+			}
+		};
+		VtSink vtSinkInstance;
+
+		/// Етикет на версията на пула (7 знака). При всяка промяна на пула е различен,
+		/// за да не зареди терминалът стар запис от паметта си.
+		std::string pool_version(char prefix, const std::uint8_t *data, std::size_t size)
+		{
+			std::uint32_t h = 2166136261u;
+			for (std::size_t i = 0; i < size; i++)
+			{
+				h = (h ^ data[i]) * 16777619u;
+			}
+			char text[8];
+			std::snprintf(text, sizeof(text), "%c%06X", prefix, static_cast<unsigned>(h & 0xFFFFFF));
+			return std::string(text, 7);
+		}
+
+		void on_soft_key(const isobus::VirtualTerminalClient::VTKeyEvent &event)
+		{
+			if (isobus::VirtualTerminalClient::KeyActivationCode::ButtonPressedOrLatched == event.keyEvent)
+			{
+				app_events::post({ app_events::Type::SoftKey, event.objectID, 0 });
+			}
+		}
+
+		void on_numeric_change(const isobus::VirtualTerminalClient::VTChangeNumericValueEvent &event)
+		{
+			app_events::post({ app_events::Type::NumericChange, event.objectID, event.value });
+		}
+	} // namespace
+
+	bool start(const seeder::Params &params, texts::Lang lang, const char *softwareVersion)
+	{
+		isobus::CANStackLogger::set_can_stack_logger_sink(&logger);
+		isobus::CANStackLogger::set_log_level(isobus::CANStackLogger::LoggingLevel::Info);
+
+		twaiGeneral.rx_queue_len = 40;
+		twaiGeneral.tx_queue_len = 20;
+		canDriver = std::make_shared<isobus::TWAIPlugin>(&twaiGeneral, &twaiTiming, &twaiFilter);
+		isobus::CANHardwareInterface::set_number_of_can_channels(1);
+		isobus::CANHardwareInterface::assign_can_channel_frame_handler(0, canDriver);
+		isobus::CANHardwareInterface::get_can_frame_received_event_dispatcher().add_listener([](const isobus::CANMessageFrame &) { io::note_can_activity(); });
+		isobus::CANHardwareInterface::get_can_frame_transmitted_event_dispatcher().add_listener([](const isobus::CANMessageFrame &) { io::note_can_activity(); });
+		if (!isobus::CANHardwareInterface::start() || !canDriver->get_is_valid())
+		{
+			ESP_LOGE(TAG, "CAN драйверът не стартира");
+			return false;
+		}
+
+		// Уникален номер от MAC адреса
+		std::uint8_t mac[6] = {};
+		esp_efuse_mac_get_default(mac);
+		const std::uint32_t identity = ((static_cast<std::uint32_t>(mac[3]) << 16) | (mac[4] << 8) | mac[5]) & 0x1FFFFF;
+		std::snprintf(serialNumber, sizeof(serialNumber), "%02X%02X%02X%02X%02X%02X", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+
+		isobus::NAME name(0);
+		name.set_arbitrary_address_capable(true);
+		name.set_industry_group(static_cast<std::uint8_t>(isobus::NAME::IndustryGroup::AgriculturalAndForestryEquipment));
+		name.set_device_class(static_cast<std::uint8_t>(isobus::NAME::DeviceClass::PlanterSeeder));
+		name.set_device_class_instance(0);
+		name.set_function_code(static_cast<std::uint8_t>(isobus::NAME::Function::SectionOnOffControl));
+		name.set_function_instance(0);
+		name.set_ecu_instance(0);
+		name.set_identity_number(identity);
+		name.set_manufacturer_code(MANUFACTURER_CODE);
+
+		internalCf = isobus::CANNetworkManager::CANNetwork.create_internal_control_function(name, 0);
+
+		const std::vector<isobus::NAMEFilter> vtFilters = {
+			isobus::NAMEFilter(isobus::NAME::NAMEParameters::FunctionCode, static_cast<std::uint8_t>(isobus::NAME::Function::VirtualTerminal)),
+			isobus::NAMEFilter(isobus::NAME::NAMEParameters::FunctionInstance, 0),
+		};
+		const std::vector<isobus::NAMEFilter> tcFilters = {
+			isobus::NAMEFilter(isobus::NAME::NAMEParameters::FunctionCode, static_cast<std::uint8_t>(isobus::NAME::Function::TaskController)),
+			isobus::NAMEFilter(isobus::NAME::NAMEParameters::FunctionInstance, 0),
+		};
+		vtPartner = isobus::CANNetworkManager::CANNetwork.create_partnered_control_function(0, vtFilters);
+		tcPartner = isobus::CANNetworkManager::CANNetwork.create_partnered_control_function(0, tcFilters);
+
+		// --- Virtual Terminal
+		const bool bg = (texts::Lang::Bg == lang);
+		const std::uint8_t *pool = bg ? pool_bg_start : pool_en_start;
+		const std::size_t poolSize = bg ? (pool_bg_end - pool_bg_start) : (pool_en_end - pool_en_start);
+		vtClient = std::make_shared<isobus::VirtualTerminalClient>(vtPartner, internalCf);
+		vtClient->set_object_pool(0, pool, static_cast<std::uint32_t>(poolSize), pool_version(bg ? 'B' : 'E', pool, poolSize));
+		vtClient->set_object_pool_scaling(0, vt_ids::DESIGN_MASK_PX, vt_ids::DESIGN_KEY_PX);
+		vtClient->get_vt_soft_key_event_dispatcher().add_listener(on_soft_key);
+		vtClient->get_vt_button_event_dispatcher().add_listener(on_soft_key);
+		vtClient->get_vt_change_numeric_value_event_dispatcher().add_listener(on_numeric_change);
+		vtClient->initialize(true);
+
+		// --- Task Controller и диагностика
+		tcLink.start(tcPartner, internalCf, vtPartner, params, softwareVersion, serialNumber);
+		dm1Instance.start(internalCf, softwareVersion, serialNumber);
+
+		ESP_LOGI(TAG, "ISOBUS стартиран, сериен номер %s, пул %s (%u B)", serialNumber, bg ? "BG" : "EN", static_cast<unsigned>(poolSize));
+		return true;
+	}
+
+	ui::Sink &vt_sink()
+	{
+		return vtSinkInstance;
+	}
+
+	bool vt_connected()
+	{
+		return (nullptr != vtClient) && vtClient->get_is_connected();
+	}
+
+	tc_link::TcLink &tc()
+	{
+		return tcLink;
+	}
+
+	dm1::Dm1 &diagnostics()
+	{
+		return dm1Instance;
+	}
+
+	void check_can_bus()
+	{
+		twai_status_info_t status = {};
+		if (ESP_OK != twai_get_status_info(&status))
+		{
+			return;
+		}
+		if (TWAI_STATE_BUS_OFF == status.state)
+		{
+			ESP_LOGW(TAG, "CAN bus-off – възстановяване");
+			twai_initiate_recovery();
+		}
+		else if (TWAI_STATE_STOPPED == status.state)
+		{
+			twai_start();
+		}
+	}
+} // namespace isobus_app
