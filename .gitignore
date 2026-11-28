@@ -6,6 +6,13 @@ firmware/sdkconfig.old
 firmware/managed_components/
 firmware/dependencies.lock
 firmware/components/agisostack/AgIsoStack-plus-plus/
+AUX-N_joystick/build/
+AUX-N_joystick/build-*/
+AUX-N_joystick/sdkconfig
+AUX-N_joystick/sdkconfig.old
+AUX-N_joystick/managed_components/
+AUX-N_joystick/dependencies.lock
+AUX-N_joystick/components/agisostack/AgIsoStack-plus-plus/
 __pycache__/
 .vscode/
 

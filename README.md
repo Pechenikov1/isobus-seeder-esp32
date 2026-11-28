@@ -9,6 +9,7 @@
 |---|---|
 | [`firmware/`](firmware) | Фърмуер (ESP-IDF 5.x, C++) – виж [firmware/README.md](firmware/README.md) |
 | [`firmware/docs/concept_bg.md`](firmware/docs/concept_bg.md) | Концепция и логика на управление |
+| [`AUX-N_joystick/`](AUX-N_joystick) | AUX-N джойстик за кабината – отделен фърмуер за THT платката, 10 бутона – виж [AUX-N_joystick/README.md](AUX-N_joystick/README.md) |
 | [`hardware/SMD_ESP32S3_N16R8/`](hardware/SMD_ESP32S3_N16R8) | Платка с ESP32-S3-WROOM-1-N16R8, MCP2562, SMD елементи – KiCad, Gerber, BOM, JLCPCB, шаблон за паста |
 | [`hardware/THT_ESP32S3_DevKit/`](hardware/THT_ESP32S3_DevKit) | Платка за развойна ESP32-S3 (44 пина), THT елементи, CAN модул SN65HVD230 – KiCad, Gerber, BOM |
 

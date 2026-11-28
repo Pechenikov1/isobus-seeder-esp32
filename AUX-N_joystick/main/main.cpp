@@ -1,0 +1,258 @@
+// AUX-N джойстик за ISOBUS – ESP32-S3 на THT платката.
+// 10 бутона на входовете IN1..IN10 -> AUX-N входове. Кой бутон какво прави се задава на терминала.
+
+#include "board.hpp"
+#include "buttons.hpp"
+#include "joystick_ids.hpp"
+
+#include "isobus/hardware_integration/can_hardware_interface.hpp"
+#include "isobus/hardware_integration/twai_plugin.hpp"
+#include "isobus/isobus/can_NAME.hpp"
+#include "isobus/isobus/can_network_manager.hpp"
+#include "isobus/isobus/can_partnered_control_function.hpp"
+#include "isobus/isobus/can_stack_logger.hpp"
+#include "isobus/isobus/isobus_virtual_terminal_client.hpp"
+
+#include "driver/gpio.h"
+#include "driver/twai.h"
+#include "esp_app_desc.h"
+#include "esp_log.h"
+#include "esp_mac.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+
+#include <array>
+#include <atomic>
+#include <cstdio>
+#include <memory>
+#include <string>
+
+extern "C" const std::uint8_t pool_start[] asm("_binary_joystick_pool_iop_start");
+extern "C" const std::uint8_t pool_end[] asm("_binary_joystick_pool_iop_end");
+
+namespace
+{
+	constexpr const char *TAG = "joystick";
+
+	/// Код на модела на входното устройство. Увеличава се при промяна на входовете в пула –
+	/// тогава терминалът забравя старото задаване на бутоните.
+	constexpr std::uint16_t MODEL_IDENTIFICATION_CODE = 1;
+
+	/// 1407 е тестовият код от примерите на AgIsoStack++ (за серийно производство – собствен код)
+	constexpr std::uint16_t MANUFACTURER_CODE = 1407;
+
+	// TWAIPlugin пази указатели към тези структури – трябва да са статични
+	twai_general_config_t twaiGeneral = TWAI_GENERAL_CONFIG_DEFAULT(board::CAN_TX_PIN, board::CAN_RX_PIN, TWAI_MODE_NORMAL);
+	twai_timing_config_t twaiTiming = TWAI_TIMING_CONFIG_250KBITS();
+	twai_filter_config_t twaiFilter = TWAI_FILTER_CONFIG_ACCEPT_ALL();
+
+	std::shared_ptr<isobus::CANHardwarePlugin> canDriver;
+	std::shared_ptr<isobus::VirtualTerminalClient> vtClient;
+	std::array<buttons::Button, joystick_ids::BUTTON_COUNT> buttonStates;
+	std::atomic<std::uint16_t> pressedMask{ 0 };
+
+	class EspLogger : public isobus::CANStackLogger
+	{
+	public:
+		void sink_CAN_stack_log(CANStackLogger::LoggingLevel level, const std::string &text) override
+		{
+			switch (level)
+			{
+				case LoggingLevel::Debug:
+					ESP_LOGD("agiso", "%s", text.c_str());
+					break;
+				case LoggingLevel::Info:
+					ESP_LOGI("agiso", "%s", text.c_str());
+					break;
+				case LoggingLevel::Warning:
+					ESP_LOGW("agiso", "%s", text.c_str());
+					break;
+				default:
+					ESP_LOGE("agiso", "%s", text.c_str());
+					break;
+			}
+		}
+	};
+	EspLogger logger;
+
+	std::uint32_t now_ms()
+	{
+		return static_cast<std::uint32_t>(esp_timer_get_time() / 1000);
+	}
+
+	void init_gpio()
+	{
+		// Изходите на платката не се ползват – изключени
+		std::uint64_t outMask = 0;
+		for (gpio_num_t pin : board::OUTPUT_PINS)
+		{
+			gpio_reset_pin(pin);
+			gpio_set_level(pin, 0);
+			outMask |= (1ULL << pin);
+		}
+		gpio_config_t outConfig = {};
+		outConfig.pin_bit_mask = outMask;
+		outConfig.mode = GPIO_MODE_OUTPUT;
+		gpio_config(&outConfig);
+		for (gpio_num_t pin : board::OUTPUT_PINS)
+		{
+			gpio_set_level(pin, 0);
+		}
+
+		std::uint64_t inMask = 0;
+		for (gpio_num_t pin : board::BUTTON_PINS)
+		{
+			inMask |= (1ULL << pin);
+		}
+		gpio_config_t inConfig = {};
+		inConfig.pin_bit_mask = inMask;
+		inConfig.mode = GPIO_MODE_INPUT;
+		inConfig.pull_up_en = GPIO_PULLUP_ENABLE; // външните 10k са на платката, вътрешните са резерв
+		gpio_config(&inConfig);
+	}
+
+	/// Вика се от CAN стека на всеки 4 ms: чете бутоните и обновява AUX-N входовете
+	void on_periodic_update()
+	{
+		const std::uint32_t now = now_ms();
+		std::uint16_t mask = 0;
+		for (int i = 0; i < joystick_ids::BUTTON_COUNT; i++)
+		{
+			const bool raw = (0 == gpio_get_level(board::BUTTON_PINS[i]));
+			const auto report = buttonStates[i].update(raw, now);
+			if (report.changed && (nullptr != vtClient))
+			{
+				vtClient->update_auxiliary_input(static_cast<std::uint16_t>(joystick_ids::AUX_INPUT_FIRST + i), report.value1, report.value2);
+			}
+			if (buttonStates[i].pressed())
+			{
+				mask |= static_cast<std::uint16_t>(1u << i);
+			}
+		}
+		pressedMask.store(mask);
+	}
+
+	std::string pool_version(const std::uint8_t *data, std::size_t size)
+	{
+		std::uint32_t h = 2166136261u;
+		for (std::size_t i = 0; i < size; i++)
+		{
+			h = (h ^ data[i]) * 16777619u;
+		}
+		char text[8];
+		std::snprintf(text, sizeof(text), "J%06X", static_cast<unsigned>(h & 0xFFFFFF));
+		return std::string(text, 7);
+	}
+
+	void check_can_bus()
+	{
+		twai_status_info_t status = {};
+		if (ESP_OK != twai_get_status_info(&status))
+		{
+			return;
+		}
+		if (TWAI_STATE_BUS_OFF == status.state)
+		{
+			ESP_LOGW(TAG, "CAN bus-off – възстановяване");
+			twai_initiate_recovery();
+		}
+		else if (TWAI_STATE_STOPPED == status.state)
+		{
+			twai_start();
+		}
+	}
+} // namespace
+
+extern "C" void app_main()
+{
+	init_gpio();
+	ESP_LOGI(TAG, "AUX-N джойстик, версия %s", esp_app_get_description()->version);
+
+	isobus::CANStackLogger::set_can_stack_logger_sink(&logger);
+	isobus::CANStackLogger::set_log_level(isobus::CANStackLogger::LoggingLevel::Info);
+
+	twaiGeneral.rx_queue_len = 40;
+	twaiGeneral.tx_queue_len = 20;
+	canDriver = std::make_shared<isobus::TWAIPlugin>(&twaiGeneral, &twaiTiming, &twaiFilter);
+	isobus::CANHardwareInterface::set_number_of_can_channels(1);
+	isobus::CANHardwareInterface::assign_can_channel_frame_handler(0, canDriver);
+	if (!isobus::CANHardwareInterface::start() || !canDriver->get_is_valid())
+	{
+		ESP_LOGE(TAG, "CAN драйверът не стартира");
+	}
+
+	std::uint8_t mac[6] = {};
+	esp_efuse_mac_get_default(mac);
+	const std::uint32_t identity = ((static_cast<std::uint32_t>(mac[3]) << 16) | (mac[4] << 8) | mac[5]) & 0x1FFFFF;
+
+	isobus::NAME name(0);
+	name.set_arbitrary_address_capable(true);
+	name.set_industry_group(static_cast<std::uint8_t>(isobus::NAME::IndustryGroup::AgriculturalAndForestryEquipment));
+	name.set_device_class(0); // неспецифично – органи за управление в кабината
+	name.set_device_class_instance(0);
+	name.set_function_code(static_cast<std::uint8_t>(isobus::NAME::Function::JoystickControl));
+	name.set_function_instance(0);
+	name.set_ecu_instance(0);
+	name.set_identity_number(identity);
+	name.set_manufacturer_code(MANUFACTURER_CODE);
+
+	auto internalCf = isobus::CANNetworkManager::CANNetwork.create_internal_control_function(name, 0);
+	const std::vector<isobus::NAMEFilter> vtFilters = {
+		isobus::NAMEFilter(isobus::NAME::NAMEParameters::FunctionCode, static_cast<std::uint8_t>(isobus::NAME::Function::VirtualTerminal)),
+		isobus::NAMEFilter(isobus::NAME::NAMEParameters::FunctionInstance, 0),
+	};
+	auto vtPartner = isobus::CANNetworkManager::CANNetwork.create_partnered_control_function(0, vtFilters);
+
+	const std::size_t poolSize = pool_end - pool_start;
+	vtClient = std::make_shared<isobus::VirtualTerminalClient>(vtPartner, internalCf);
+	vtClient->set_object_pool(0, pool_start, static_cast<std::uint32_t>(poolSize), pool_version(pool_start, poolSize));
+	vtClient->set_object_pool_scaling(0, joystick_ids::DESIGN_MASK_PX, joystick_ids::DESIGN_KEY_PX);
+	vtClient->set_auxiliary_input_model_identification_code(MODEL_IDENTIFICATION_CODE);
+	for (int i = 0; i < joystick_ids::BUTTON_COUNT; i++)
+	{
+		vtClient->add_auxiliary_input_object_id(static_cast<std::uint16_t>(joystick_ids::AUX_INPUT_FIRST + i));
+	}
+	vtClient->initialize(true);
+	isobus::CANHardwareInterface::get_periodic_update_event_dispatcher().add_listener(on_periodic_update);
+	ESP_LOGI(TAG, "ISOBUS стартиран, %d бутона, пул %u B", joystick_ids::BUTTON_COUNT, static_cast<unsigned>(poolSize));
+
+	// Екранът на джойстика: натиснат бутон = зелена кутийка
+	std::uint16_t shownMask = 0;
+	bool shownValid = false;
+	bool wasConnected = false;
+	std::uint32_t lastCanCheckMs = 0;
+	while (true)
+	{
+		const bool connected = vtClient->get_is_connected();
+		if (connected && !wasConnected)
+		{
+			ESP_LOGI(TAG, "VT свързан");
+			shownValid = false;
+		}
+		wasConnected = connected;
+
+		const std::uint16_t mask = pressedMask.load();
+		if (connected && (!shownValid || (mask != shownMask)))
+		{
+			for (int i = 0; i < joystick_ids::BUTTON_COUNT; i++)
+			{
+				const bool on = (0 != (mask & (1u << i)));
+				if (!shownValid || (on != (0 != (shownMask & (1u << i)))))
+				{
+					vtClient->send_change_background_colour(static_cast<std::uint16_t>(joystick_ids::BOX_FIRST + i), on ? 10 : 7); // лайм / сребристо
+				}
+			}
+			shownMask = mask;
+			shownValid = true;
+		}
+
+		const std::uint32_t now = now_ms();
+		if ((now - lastCanCheckMs) >= 1000)
+		{
+			lastCanCheckMs = now;
+			check_can_bus();
+		}
+		vTaskDelay(pdMS_TO_TICKS(50));
+	}
+}
