@@ -58,4 +58,40 @@ namespace settings
 		}
 		return ESP_OK == err;
 	}
+
+	bool save_blob(const char *key, const void *data, std::size_t length)
+	{
+		nvs_handle_t handle;
+		if (ESP_OK != nvs_open(NAMESPACE, NVS_READWRITE, &handle))
+		{
+			return false;
+		}
+		esp_err_t err = nvs_set_blob(handle, key, data, length);
+		if (ESP_OK == err)
+		{
+			err = nvs_commit(handle);
+		}
+		nvs_close(handle);
+		if (ESP_OK != err)
+		{
+			ESP_LOGE(TAG, "Грешка при запис на %s", key);
+		}
+		return ESP_OK == err;
+	}
+
+	std::size_t load_blob(const char *key, void *data, std::size_t maxLength)
+	{
+		nvs_handle_t handle;
+		if (ESP_OK != nvs_open(NAMESPACE, NVS_READONLY, &handle))
+		{
+			return 0;
+		}
+		std::size_t length = maxLength;
+		if (ESP_OK != nvs_get_blob(handle, key, data, &length))
+		{
+			length = 0;
+		}
+		nvs_close(handle);
+		return length;
+	}
 } // namespace settings

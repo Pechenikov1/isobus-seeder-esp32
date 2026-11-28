@@ -6,6 +6,7 @@ idf_component_register(
        "logic/seeder_logic.cpp"
        "ui/texts.cpp"
        "ui/vt_screen.cpp"
+       "ui/aux_functions.cpp"
        "isobus/isobus_app.cpp"
        "isobus/tc_link.cpp"
        "isobus/dm1.cpp"

@@ -51,6 +51,7 @@ namespace texts
 		BlockedBoth,
 		MoreAlarms,
 		AppliesAfterRestart, ///< промяна, която важи след рестарт (език, ширина, отместване)
+		AuxAssignmentFailed, ///< терминалът отказа запазеното задаване на AUX-N бутоните
 		Count
 	};
 

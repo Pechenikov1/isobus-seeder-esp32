@@ -3,6 +3,7 @@
 #include "../app_events.hpp"
 #include "../board.hpp"
 #include "../io.hpp"
+#include "../settings.hpp"
 #include "../vt_ids.hpp"
 
 #include "isobus/hardware_integration/can_hardware_interface.hpp"
@@ -18,6 +19,7 @@
 #include "esp_mac.h"
 
 #include <cstdio>
+#include <cstring>
 #include <memory>
 #include <string>
 
@@ -122,6 +124,76 @@ namespace isobus_app
 		{
 			app_events::post({ app_events::Type::NumericChange, event.objectID, event.value });
 		}
+
+		// --- AUX-N функции
+
+		void on_aux_function(const isobus::VirtualTerminalClient::AuxiliaryFunctionEvent &event)
+		{
+			app_events::post({ app_events::Type::AuxFunction, event.function.functionObjectID, event.value1 });
+		}
+
+		void on_aux_assignment_failure(const isobus::VirtualTerminalClient::AuxiliaryAssignmentFailureEvent &)
+		{
+			ESP_LOGW(TAG, "Терминалът отказа запазеното задаване на AUX-N бутоните");
+			app_events::post({ app_events::Type::AuxAssignmentFailed, 0, 0 });
+		}
+
+		/// Запазено задаване на бутоните (едно входно устройство – джойстикът)
+		struct StoredAuxAssignment
+		{
+			std::uint64_t deviceName;
+			std::uint16_t modelCode;
+			std::uint8_t count;
+			struct Entry
+			{
+				std::uint16_t function;
+				std::uint16_t input;
+				std::uint8_t type;
+			} entries[16];
+		};
+		constexpr const char *AUX_STORAGE_KEY = "aux_pref";
+
+		std::vector<isobus::VirtualTerminalClient::AssignedAuxiliaryFunction> load_aux_assignment(std::uint64_t deviceName, std::uint16_t modelCode, void *)
+		{
+			std::vector<isobus::VirtualTerminalClient::AssignedAuxiliaryFunction> result;
+			StoredAuxAssignment stored;
+			std::memset(&stored, 0, sizeof(stored));
+			if ((sizeof(stored) == settings::load_blob(AUX_STORAGE_KEY, &stored, sizeof(stored))) &&
+			    (stored.deviceName == deviceName) && (stored.modelCode == modelCode))
+			{
+				for (std::uint8_t i = 0; (i < stored.count) && (i < 16); i++)
+				{
+					result.push_back({ stored.entries[i].function,
+					                   stored.entries[i].input,
+					                   static_cast<isobus::VirtualTerminalClient::AuxiliaryTypeTwoFunctionType>(stored.entries[i].type) });
+				}
+			}
+			return result;
+		}
+
+		void store_aux_assignment(std::uint64_t deviceName,
+		                          std::uint16_t modelCode,
+		                          const std::vector<isobus::VirtualTerminalClient::AssignedAuxiliaryFunction> &assignments,
+		                          void *)
+		{
+			StoredAuxAssignment stored;
+			std::memset(&stored, 0, sizeof(stored));
+			stored.deviceName = deviceName;
+			stored.modelCode = modelCode;
+			for (const auto &a : assignments)
+			{
+				if (stored.count >= 16)
+				{
+					break;
+				}
+				stored.entries[stored.count].function = a.functionObjectID;
+				stored.entries[stored.count].input = a.inputObjectID;
+				stored.entries[stored.count].type = static_cast<std::uint8_t>(a.functionType);
+				stored.count++;
+			}
+			settings::save_blob(AUX_STORAGE_KEY, &stored, sizeof(stored));
+			ESP_LOGI(TAG, "Запазено задаване на %u AUX-N бутона", static_cast<unsigned>(stored.count));
+		}
 	} // namespace
 
 	bool start(const seeder::Params &params, texts::Lang lang, const char *softwareVersion)
@@ -182,6 +254,10 @@ namespace isobus_app
 		vtClient->get_vt_soft_key_event_dispatcher().add_listener(on_soft_key);
 		vtClient->get_vt_button_event_dispatcher().add_listener(on_soft_key);
 		vtClient->get_vt_change_numeric_value_event_dispatcher().add_listener(on_numeric_change);
+		vtClient->get_auxiliary_function_event_dispatcher().add_listener(on_aux_function);
+		vtClient->get_auxiliary_assignment_failure_event_dispatcher().add_listener(on_aux_assignment_failure);
+		vtClient->set_auxiliary_assignment_callbacks(load_aux_assignment, store_aux_assignment, nullptr);
+		vtClient->set_auxiliary_functions_enabled(true);
 		vtClient->initialize(true);
 
 		// --- Task Controller и диагностика

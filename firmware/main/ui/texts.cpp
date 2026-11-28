@@ -48,6 +48,7 @@ namespace texts
 		  { "ЗАДРЪСТ. Л+Д", "BLOCKED L+R" }, // BlockedBoth
 		  { "+ още аларми", "+ more alarms" }, // MoreAlarms (26)
 		  { "Важи след рестарт на контролера", "Takes effect after restart" }, // AppliesAfterRestart (38)
+		  { "AUX: задайте бутоните на терминала", "AUX: assign joystick on the terminal" }, // AuxAssignmentFailed (38)
 		} };
 
 		constexpr std::array<Pair, static_cast<std::size_t>(seeder::Alarm::Count)> ALARMS = { {

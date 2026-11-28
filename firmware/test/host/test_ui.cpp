@@ -86,7 +86,7 @@ namespace
 			{ Id::SeqManual, Id::SeqReady, vt_ids::STR_SEQUENCE_LEN },
 			{ Id::Ok, Id::BlockedBoth, vt_ids::STR_HOPPER_LEN },
 			{ Id::MoreAlarms, Id::MoreAlarms, vt_ids::STR_ALARM_MORE_LEN },
-			{ Id::AppliesAfterRestart, Id::AppliesAfterRestart, vt_ids::STR_MESSAGE_LEN },
+			{ Id::AppliesAfterRestart, Id::AuxAssignmentFailed, vt_ids::STR_MESSAGE_LEN },
 		};
 		for (auto lang : { texts::Lang::Bg, texts::Lang::En })
 		{

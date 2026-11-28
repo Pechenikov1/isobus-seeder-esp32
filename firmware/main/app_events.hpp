@@ -11,6 +11,8 @@ namespace app_events
 		SoftKey, ///< натиснат софтуерен бутон на VT (objectId)
 		NumericChange, ///< въведено число на VT (objectId, value)
 		TcSectionControlState, ///< TC превключи автоматичния контрол на секциите (value 1 = авто, 0 = ръчно)
+		AuxFunction, ///< AUX-N: objectId = функция, value = стойност 1 (0 пуснат, 1 натиснат, 2 задържан)
+		AuxAssignmentFailed, ///< терминалът отказа запазеното задаване на бутоните
 	};
 
 	struct Event

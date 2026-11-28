@@ -6,6 +6,7 @@
 #include "isobus/isobus_app.hpp"
 #include "logic/seeder_logic.hpp"
 #include "settings.hpp"
+#include "ui/aux_functions.hpp"
 #include "ui/texts.hpp"
 #include "ui/vt_screen.hpp"
 
@@ -78,6 +79,20 @@ namespace
 						logic.command(cmd);
 						commands++;
 					}
+				}
+				else if (app_events::Type::AuxFunction == event.type)
+				{
+					// AUX-N бутон от джойстика: същата команда като бутона на екрана
+					const seeder::Command cmd = aux_functions::on_event(event.objectId, static_cast<std::uint16_t>(event.value));
+					if (seeder::Command::None != cmd)
+					{
+						logic.command(cmd);
+						commands++;
+					}
+				}
+				else if (app_events::Type::AuxAssignmentFailed == event.type)
+				{
+					screen.show_message(texts::get(language, texts::Id::AuxAssignmentFailed), now, 10000);
 				}
 				else if (app_events::Type::NumericChange == event.type)
 				{

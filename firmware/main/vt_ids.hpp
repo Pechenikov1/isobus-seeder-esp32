@@ -64,6 +64,15 @@ namespace vt_ids
 	constexpr std::uint16_t IN_HopperDelayMs = 6013;
 	constexpr std::uint16_t IN_BlockedDelayMs = 6014;
 	constexpr std::uint16_t IN_Language = 6015;
+	constexpr std::uint16_t AUX_LIFT = 8001;
+	constexpr std::uint16_t AUX_LOWER = 8002;
+	constexpr std::uint16_t AUX_STOP = 8003;
+	constexpr std::uint16_t AUX_SECTION1 = 8004;
+	constexpr std::uint16_t AUX_SECTION2 = 8005;
+	constexpr std::uint16_t AUX_MODE = 8006;
+	constexpr std::uint16_t AUX_WINGS_IN = 8007;
+	constexpr std::uint16_t AUX_WINGS_OUT = 8008;
+	constexpr std::uint16_t AUX_ACK = 8009;
 
 	constexpr std::uint16_t STR_MODE_LEN = 7;
 	constexpr std::uint16_t STR_TC_LEN = 16;

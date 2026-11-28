@@ -34,6 +34,8 @@ FONT_H = {F6x8: 8, F8x8: 8, F8x12: 12, F12x16: 16, F16x16: 16, F16x24: 24, F24x3
 T_WORKING_SET, T_DATA_MASK, T_ALARM_MASK, T_CONTAINER, T_SOFT_KEY_MASK, T_KEY = 0, 1, 2, 3, 4, 5
 T_INPUT_NUMBER, T_OUTPUT_STRING, T_OUTPUT_NUMBER = 9, 11, 12
 T_FONT_ATTRIBUTES = 23
+T_AUX_FUNCTION2 = 31
+AUX_BOOLEAN_MOMENTARY = 2
 NULL_ID = 0xFFFF
 
 # ---------------------------------------------------------------- номера на обектите
@@ -122,6 +124,21 @@ SETTINGS_ROWS = [
     ("BlockedDelayMs", "Закъсн. ботуши", "Boot block delay", "s", "s", 0.001, 1),
     ("Language", "Език 0=БГ 1=EN", "Lang 0=BG 1=EN", "", "", 1.0, 0),
 ]
+
+# AUX-N функции (ISO 11783-6, Auxiliary Function Type 2): водачът ги задава на бутони на терминала
+AUX_FUNCTIONS = [
+    ("AUX_LIFT", "ВДИГНИ", "LIFT"),
+    ("AUX_LOWER", "СПУСНИ", "LOWER"),
+    ("AUX_STOP", "СТОП", "STOP"),
+    ("AUX_SECTION1", "СЕКЦИЯ Л", "SECTION L"),
+    ("AUX_SECTION2", "СЕКЦИЯ Д", "SECTION R"),
+    ("AUX_MODE", "АВТО/РЪЧ", "AUTO/MAN"),
+    ("AUX_WINGS_IN", "КРИЛА ПРИБ", "WINGS FOLD"),
+    ("AUX_WINGS_OUT", "КРИЛА РАЗГ", "WINGS OPEN"),
+    ("AUX_ACK", "ПОТВЪРДИ", "ACK ALARM"),
+]
+for i, row in enumerate(AUX_FUNCTIONS):
+    oid(row[0], 8001 + i)
 for i, row in enumerate(SETTINGS_ROWS):
     oid("IN_" + row[0], 6001 + i)
 
@@ -248,6 +265,10 @@ class Pool:
 
     def key(self, object_id, bg, key_code, children):
         data = u16(object_id) + u8(T_KEY) + u8(bg) + u8(key_code) + u8(len(children)) + u8(0) + children6(children)
+        return self.add(object_id, data)
+
+    def aux_function(self, object_id, bg, function_type, children):
+        data = u16(object_id) + u8(T_AUX_FUNCTION2) + u8(bg) + u8(function_type & 0x1F) + u8(len(children)) + children6(children)
         return self.add(object_id, data)
 
     def font(self, object_id, colour, size, style=0):
@@ -385,6 +406,11 @@ def build(lang, params):
         (p.label(t["alarm_hint"], FONT_MED, width=MASK_PX - 16, height=16, justification=1), 8, 400),
     ]
     p.alarm_mask(MASK_ALARM, RED, SKM_ALARM, 0, 1, kids)
+
+    # --- AUX-N функции (не са в маска – терминалът ги показва в менюто за задаване на бутони)
+    for i, (name, lbl_bg, lbl_en) in enumerate(AUX_FUNCTIONS):
+        designator = p.string(8101 + i, 80, 16, BLACK, FONT_KEY, lbl_bg if lang == "bg" else lbl_en, transparent=False, justification=1)
+        p.aux_function(IDS[name], BLACK, AUX_BOOLEAN_MOMENTARY, [(designator, 0, 2)])
 
     # --- working set (иконата в списъка на терминала)
     ws_label = p.string(p.new_id(), 80, 40, BLACK, FONT_SMALL, t["ws"], transparent=False, justification=1)
