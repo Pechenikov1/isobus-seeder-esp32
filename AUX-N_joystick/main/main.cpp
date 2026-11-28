@@ -110,20 +110,23 @@ namespace
 	void init_gpio()
 	{
 		// Изходите на платката не се ползват – изключени
-		std::uint64_t outMask = 0;
-		for (gpio_num_t pin : board::OUTPUT_PINS)
+		if (!board::OUTPUT_PINS.empty())
 		{
-			gpio_reset_pin(pin);
-			gpio_set_level(pin, 0);
-			outMask |= (1ULL << pin);
-		}
-		gpio_config_t outConfig = {};
-		outConfig.pin_bit_mask = outMask;
-		outConfig.mode = GPIO_MODE_OUTPUT;
-		gpio_config(&outConfig);
-		for (gpio_num_t pin : board::OUTPUT_PINS)
-		{
-			gpio_set_level(pin, 0);
+			std::uint64_t outMask = 0;
+			for (gpio_num_t pin : board::OUTPUT_PINS)
+			{
+				gpio_reset_pin(pin);
+				gpio_set_level(pin, 0);
+				outMask |= (1ULL << pin);
+			}
+			gpio_config_t outConfig = {};
+			outConfig.pin_bit_mask = outMask;
+			outConfig.mode = GPIO_MODE_OUTPUT;
+			gpio_config(&outConfig);
+			for (gpio_num_t pin : board::OUTPUT_PINS)
+			{
+				gpio_set_level(pin, 0);
+			}
 		}
 
 		std::uint64_t inMask = 0;

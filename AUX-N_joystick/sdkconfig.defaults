@@ -1,5 +1,5 @@
-# ESP32-S3 DevKit (44 пина) на THT платката. Флаш 4 MB е безопасно за всички варианти (N4/N8/N16).
-CONFIG_IDF_TARGET="esp32s3"
+# Чипът се избира с idf.py set-target (esp32s3 за THT платката, esp32 за проби).
+# Флаш 4 MB е безопасно за всички варианти.
 CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
 CONFIG_PARTITION_TABLE_SINGLE_APP_LARGE=y
 

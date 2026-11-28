@@ -33,6 +33,24 @@ idf.py set-target esp32s3
 idf.py build flash monitor
 ```
 
+## Проба на класически ESP32 (WROOM-32)
+
+Същият фърмуер работи и на обикновен ESP32 с отделен CAN модул SN65HVD230 – за проби без THT платката.
+
+| ESP32 | Към |
+|---|---|
+| GPIO17 | TX на CAN модула |
+| GPIO18 | RX на CAN модула |
+| 3.3V, GND | 3.3V, GND на модула |
+| GPIO 13, 14, 19, 21, 22, 23, 25, 26, 27, 32 | бутони 1–10, другият край на бутона – към **GND** |
+
+```bash
+idf.py -B build-esp32 -D SDKCONFIG=sdkconfig.esp32 set-target esp32
+idf.py -B build-esp32 -D SDKCONFIG=sdkconfig.esp32 build flash monitor
+```
+
+На ESP32-WROVER (с PSRAM) GPIO16/17 са заети – сменете CAN изводите в `main/board.hpp`.
+
 ## Задаване на бутоните (Trimble GFX-750)
 
 1. Включете сеялката (или друга машина с AUX-N функции) и джойстика към шината.
