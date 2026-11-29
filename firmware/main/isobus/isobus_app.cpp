@@ -17,6 +17,7 @@
 #include "driver/twai.h"
 #include "esp_log.h"
 #include "esp_mac.h"
+#include "joystick_protocol.hpp"
 
 #include <cstdio>
 #include <cstring>
@@ -194,6 +195,18 @@ namespace isobus_app
 			settings::save_blob(AUX_STORAGE_KEY, &stored, sizeof(stored));
 			ESP_LOGI(TAG, "Запазено задаване на %u AUX-N бутона", static_cast<unsigned>(stored.count));
 		}
+
+		// --- пряк режим на джойстика (собствено съобщение до всички)
+
+		void on_joystick_message(const isobus::CANMessage &message, void *)
+		{
+			joystick_protocol::State state;
+			const auto &data = message.get_data();
+			if (joystick_protocol::decode(data.data(), data.size(), state))
+			{
+				app_events::post({ app_events::Type::JoystickState, 0, static_cast<std::uint32_t>(state.buttons) | (static_cast<std::uint32_t>(state.count) << 16) });
+			}
+		}
 	} // namespace
 
 	bool start(const seeder::Params &params, texts::Lang lang, const char *softwareVersion)
@@ -259,6 +272,9 @@ namespace isobus_app
 		vtClient->set_auxiliary_assignment_callbacks(load_aux_assignment, store_aux_assignment, nullptr);
 		vtClient->set_auxiliary_functions_enabled(true);
 		vtClient->initialize(true);
+
+		// Пряк режим на джойстика: кадрите се приемат винаги, а главният цикъл ги ползва само при настройка „пряк“
+		isobus::CANNetworkManager::CANNetwork.add_global_parameter_group_number_callback(joystick_protocol::PGN, on_joystick_message, nullptr);
 
 		// --- Task Controller и диагностика
 		tcLink.start(tcPartner, internalCf, vtPartner, params, softwareVersion, serialNumber);

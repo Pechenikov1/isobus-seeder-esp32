@@ -12,6 +12,7 @@ AUX-N_joystick/sdkconfig
 AUX-N_joystick/sdkconfig.old
 AUX-N_joystick/sdkconfig.esp32
 AUX-N_joystick/sdkconfig.esp32.old
+AUX-N_joystick/sdkconfig.build-*
 AUX-N_joystick/managed_components/
 AUX-N_joystick/dependencies.lock
 AUX-N_joystick/components/agisostack/AgIsoStack-plus-plus/

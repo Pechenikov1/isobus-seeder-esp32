@@ -64,6 +64,7 @@ namespace vt_ids
 	constexpr std::uint16_t IN_HopperDelayMs = 6013;
 	constexpr std::uint16_t IN_BlockedDelayMs = 6014;
 	constexpr std::uint16_t IN_Language = 6015;
+	constexpr std::uint16_t IN_JoystickMode = 6016;
 	constexpr std::uint16_t AUX_LIFT = 8001;
 	constexpr std::uint16_t AUX_LOWER = 8002;
 	constexpr std::uint16_t AUX_STOP = 8003;
@@ -94,7 +95,7 @@ namespace vt_ids
 		std::int32_t vtOffset; ///< стойност във VT = параметър - vtOffset
 	};
 
-	constexpr std::array<SettingField, 15> SETTING_FIELDS = { {
+	constexpr std::array<SettingField, 16> SETTING_FIELDS = { {
 	  { IN_WaitAMs, seeder::ParamId::WaitAMs, 0 },
 	  { IN_TurnBMs, seeder::ParamId::TurnBMs, 0 },
 	  { IN_LiftMaxMs, seeder::ParamId::LiftMaxMs, 0 },
@@ -110,5 +111,6 @@ namespace vt_ids
 	  { IN_HopperDelayMs, seeder::ParamId::HopperDelayMs, 0 },
 	  { IN_BlockedDelayMs, seeder::ParamId::BlockedDelayMs, 0 },
 	  { IN_Language, seeder::ParamId::Language, 0 },
+	  { IN_JoystickMode, seeder::ParamId::JoystickMode, 0 },
 	} };
 } // namespace vt_ids

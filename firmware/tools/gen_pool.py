@@ -123,6 +123,7 @@ SETTINGS_ROWS = [
     ("HopperDelayMs", "Закъсн. бункер", "Hopper delay", "s", "s", 0.001, 1),
     ("BlockedDelayMs", "Закъсн. ботуши", "Boot block delay", "s", "s", 0.001, 1),
     ("Language", "Език 0=БГ 1=EN", "Lang 0=BG 1=EN", "", "", 1.0, 0),
+    ("JoystickMode", "Джойстик 0=AUX 1=пряк", "Joystick 0=AUX 1=dir", "", "", 1.0, 0),
 ]
 
 # AUX-N функции (ISO 11783-6, Auxiliary Function Type 2): водачът ги задава на бутони на терминала
@@ -383,17 +384,17 @@ def build(lang, params):
     # --- настройки
     kids = [(p.label(t["settings_title"], FONT_TITLE), 8, 4)]
     y = 36
-    row_h = 29
+    row_h = 27
     for i, (pid, lbl_bg, lbl_en, unit_bg, unit_en, scale, decimals) in enumerate(SETTINGS_ROWS):
         d = params[pid]
         offset = d["min"] if d["min"] < 0 else 0
-        kids.append((p.label(lbl_bg if lang == "bg" else lbl_en, FONT_MED), 8, y + 5))
-        p.input_number(IDS["IN_" + pid], 112, 26, WHITE, FONT_INPUT, d["def"] - offset, d["min"] - offset, d["max"] - offset,
+        kids.append((p.label(lbl_bg if lang == "bg" else lbl_en, FONT_MED), 8, y + 4))
+        p.input_number(IDS["IN_" + pid], 112, 25, WHITE, FONT_INPUT, d["def"] - offset, d["min"] - offset, d["max"] - offset,
                        offset, scale, decimals)
         kids.append((IDS["IN_" + pid], 296, y))
         unit = unit_bg if lang == "bg" else unit_en
         if unit:
-            kids.append((p.label(unit, FONT_MED), 414, y + 5))
+            kids.append((p.label(unit, FONT_MED), 414, y + 4))
         y += row_h
     assert y <= MASK_PX, "настройките не се побират"
     p.data_mask(MASK_SETTINGS, BLACK, SKM_SETTINGS, kids)

@@ -14,7 +14,7 @@ namespace app_events
 	{
 		if (nullptr == queue)
 		{
-			queue = xQueueCreate(32, sizeof(Event));
+			queue = xQueueCreate(48, sizeof(Event));
 		}
 	}
 

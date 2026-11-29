@@ -25,6 +25,7 @@ namespace seeder
 		HopperDelayMs, ///< Закъснение на алармата „празен бункер“
 		BlockedDelayMs, ///< Закъснение на алармата „задръстен ботуш“
 		Language, ///< 0 = български, 1 = English (VT екранът, след рестарт)
+		JoystickMode, ///< 0 = AUX-N (задаване на терминала), 1 = пряк (собствено CAN съобщение от джойстика)
 		Count
 	};
 
@@ -55,6 +56,7 @@ namespace seeder
 	  { "hopper_dly", 3000, 0, 60000 },
 	  { "blocked_dly", 2000, 0, 60000 },
 	  { "language", 0, 0, 1 },
+	  { "joy_mode", 0, 0, 1 },
 	} };
 
 	class Params

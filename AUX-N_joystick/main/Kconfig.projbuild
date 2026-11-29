@@ -1,0 +1,11 @@
+menu "AUX-N joystick"
+
+    config JOYSTICK_DIRECT_FRAMES
+        bool "Send direct CAN frames (for terminals without AUX-N, e.g. AgIsoVirtualTerminal)"
+        default n
+        help
+            Besides the standard AUX-N inputs, broadcast the button state as a proprietary
+            J1939 frame (PGN 0xFF4A) every 100 ms and on every change. The seeder uses it
+            only when its setting "Joystick" is 1 (direct). Build variant: sdkconfig.direct.
+
+endmenu

@@ -4,6 +4,7 @@
 #include "board.hpp"
 #include "buttons.hpp"
 #include "joystick_ids.hpp"
+#include "joystick_protocol.hpp"
 
 #include "isobus/hardware_integration/can_hardware_interface.hpp"
 #include "isobus/hardware_integration/twai_plugin.hpp"
@@ -21,6 +22,7 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "sdkconfig.h"
 
 #include <array>
 #include <atomic>
@@ -47,7 +49,16 @@ namespace
 	twai_timing_config_t twaiTiming = TWAI_TIMING_CONFIG_250KBITS();
 	twai_filter_config_t twaiFilter = TWAI_FILTER_CONFIG_ACCEPT_ALL();
 
+#if CONFIG_JOYSTICK_DIRECT_FRAMES
+	constexpr bool DIRECT_FRAMES = true;
+	constexpr const char *VARIANT_NAME = "AUX-N + DIRECT CAN";
+#else
+	constexpr bool DIRECT_FRAMES = false;
+	constexpr const char *VARIANT_NAME = "AUX-N";
+#endif
+
 	std::shared_ptr<isobus::CANHardwarePlugin> canDriver;
+	std::shared_ptr<isobus::InternalControlFunction> internalCf;
 	std::shared_ptr<isobus::VirtualTerminalClient> vtClient;
 	std::array<buttons::Button, joystick_ids::BUTTON_COUNT> buttonStates;
 	std::atomic<std::uint16_t> pressedMask{ 0 };
@@ -141,6 +152,34 @@ namespace
 		gpio_config(&inConfig);
 	}
 
+	/// Пряк режим: състоянието на бутоните като собствено съобщение до всички (на 100 ms и при промяна)
+	void send_direct_frame(std::uint16_t mask, std::uint32_t nowMs)
+	{
+		static std::uint16_t lastMask = 0xFFFF;
+		static std::uint32_t lastSendMs = 0;
+		static std::uint8_t sequence = 0;
+		if ((mask == lastMask) && ((nowMs - lastSendMs) < joystick_protocol::SEND_PERIOD_MS))
+		{
+			return;
+		}
+		joystick_protocol::State state;
+		state.buttons = mask;
+		state.count = static_cast<std::uint8_t>(joystick_ids::BUTTON_COUNT);
+		state.sequence = sequence;
+		const auto frame = joystick_protocol::encode(state);
+		if (isobus::CANNetworkManager::CANNetwork.send_can_message(joystick_protocol::PGN,
+		                                                           frame.data(),
+		                                                           frame.size(),
+		                                                           internalCf,
+		                                                           nullptr,
+		                                                           isobus::CANIdentifier::CANPriority::Priority3))
+		{
+			lastMask = mask;
+			lastSendMs = nowMs;
+			sequence++;
+		}
+	}
+
 	/// Екранът на джойстика: натиснат бутон = зелена кутийка (само промените)
 	void update_screen(bool connected, std::uint16_t mask)
 	{
@@ -150,6 +189,10 @@ namespace
 		{
 			shownValid = false;
 			return;
+		}
+		if (!shownValid)
+		{
+			vtClient->send_change_string_value(joystick_ids::VARIANT_TEXT, std::string(VARIANT_NAME));
 		}
 		if (shownValid && (mask == shownMask))
 		{
@@ -197,6 +240,10 @@ namespace
 		}
 		pressedMask.store(mask);
 		update_screen(connected, mask);
+		if (DIRECT_FRAMES && (nullptr != internalCf) && internalCf->get_address_valid())
+		{
+			send_direct_frame(mask, now);
+		}
 	}
 
 	std::string pool_version(const std::uint8_t *data, std::size_t size)
@@ -233,7 +280,7 @@ namespace
 extern "C" void app_main()
 {
 	init_gpio();
-	ESP_LOGI(TAG, "AUX-N джойстик, версия %s", esp_app_get_description()->version);
+	ESP_LOGI(TAG, "AUX-N джойстик, версия %s, вариант %s", esp_app_get_description()->version, VARIANT_NAME);
 
 	isobus::CANStackLogger::set_can_stack_logger_sink(&logger);
 	isobus::CANStackLogger::set_log_level(isobus::CANStackLogger::LoggingLevel::Info);
@@ -263,7 +310,7 @@ extern "C" void app_main()
 	name.set_identity_number(identity);
 	name.set_manufacturer_code(MANUFACTURER_CODE);
 
-	auto internalCf = isobus::CANNetworkManager::CANNetwork.create_internal_control_function(name, 0);
+	internalCf = isobus::CANNetworkManager::CANNetwork.create_internal_control_function(name, 0);
 	const std::vector<isobus::NAMEFilter> vtFilters = {
 		isobus::NAMEFilter(isobus::NAME::NAMEParameters::FunctionCode, static_cast<std::uint8_t>(isobus::NAME::Function::VirtualTerminal)),
 		isobus::NAMEFilter(isobus::NAME::NAMEParameters::FunctionInstance, 0),

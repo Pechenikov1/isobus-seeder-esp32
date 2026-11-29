@@ -8,6 +8,15 @@
 * Собствен екран на терминала: натиснатият бутон светва в зелено – удобно за проверка на кабелите.
 * Изходите OUT1–OUT8 на платката не се ползват и са изключени.
 
+## Варианти
+
+| Вариант | Кога | На екрана на джойстика |
+|---|---|---|
+| **AUX-N** | терминал с AUX-N (Trimble GFX-750) – сеялката с „Джойстик“ = 0 | `AUX-N` |
+| **AUX-N + DIRECT CAN** | AgIsoVirtualTerminal – сеялката с „Джойстик“ = 1 | `AUX-N + DIRECT CAN` |
+
+Вариантът „DIRECT CAN“ освен AUX-N праща и собствено CAN съобщение със състоянието на бутоните (около 0,6 % натоварване на шината). Сеялката го ползва само при настройка „Джойстик“ = 1, иначе го игнорира.
+
 ## Важно
 
 1. **Терминалът трябва да поддържа AUX-N.** Trimble GFX-750 – да. AgIsoVirtualTerminal засега **не** поддържа задаване на AUX-N.
@@ -30,7 +39,11 @@ cd AUX-N_joystick
 bash tools/setup_agisostack.sh
 . ~/esp/esp-idf/export.sh
 idf.py set-target esp32s3
-idf.py build flash monitor
+idf.py build flash monitor                       # вариант AUX-N
+
+# вариант AUX-N + DIRECT CAN
+idf.py -B build-direct -D SDKCONFIG=sdkconfig.build-direct -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.direct" set-target esp32s3
+idf.py -B build-direct -D SDKCONFIG=sdkconfig.build-direct -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.direct" build flash monitor
 ```
 
 ## Проба на класически ESP32 (WROOM-32)

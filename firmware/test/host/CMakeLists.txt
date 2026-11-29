@@ -22,6 +22,10 @@ add_executable(test_aux test_aux.cpp "${MAIN}/ui/aux_functions.cpp")
 target_include_directories(test_aux PRIVATE "${MAIN}")
 add_test(NAME aux COMMAND test_aux)
 
+add_executable(test_direct_joystick test_direct_joystick.cpp "${MAIN}/ui/direct_joystick.cpp")
+target_include_directories(test_direct_joystick PRIVATE "${MAIN}" "${ROOT}/../common/joystick_protocol/include")
+add_test(NAME direct_joystick COMMAND test_direct_joystick)
+
 # DDOP/DM1 и проверката на VT пуловете използват AgIsoStack++ (tools/setup_agisostack.sh)
 set(AGISO "${ROOT}/components/agisostack/AgIsoStack-plus-plus")
 if(EXISTS "${AGISO}/isobus/src")

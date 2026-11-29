@@ -26,6 +26,8 @@ WORKING_SET = 0
 MASK_MAIN = 1000
 FONT_TITLE, FONT_MED, FONT_BOX, FONT_SMALL = 3001, 3002, 3003, 3004
 BOX_FIRST = 4001  # 4001..4010 – кутийките на бутоните на екрана
+VARIANT_TEXT = 4020  # вариантът на фърмуера (попълва се при свързване)
+VARIANT_LEN = 24
 AUX_INPUT_FIRST = 5001  # 5001..5010 – AUX-N входовете
 DESIGNATOR_FIRST = 5101  # 5101..5110 – надписите им в менюто за задаване
 AUTO_FIRST = 7001
@@ -71,6 +73,12 @@ class Pool:
                 u8(0x01 if transparent else 0x00) + u16(NULL_ID) + u8(justification) + u16(len(raw)) + raw + u8(0))
         return self.add(object_id, data)
 
+    def string_fixed(self, object_id, width, height, bg, font_id, text, length, justification=0):
+        raw = text.encode("latin-1").ljust(length)
+        data = (u16(object_id) + u8(T_OUTPUT_STRING) + u16(width) + u16(height) + u8(bg) + u16(font_id) +
+                u8(0x00) + u16(NULL_ID) + u8(justification) + u16(length) + raw + u8(0))
+        return self.add(object_id, data)
+
     def aux_input(self, object_id, bg, function_type, children):
         data = u16(object_id) + u8(T_AUX_INPUT2) + u8(bg) + u8(function_type & 0x1F) + u8(len(children)) + children6(children)
         return self.add(object_id, data)
@@ -105,6 +113,7 @@ def build():
         kids.append((box, left + col * (box_w + gap), 110 + row * (box_h + gap + 20)))
     kids.append((p.string(p.new_id(), 464, 16, BLACK, FONT_MED, "Assign buttons in the AUX menu", transparent=True, justification=1), 8, 330))
     kids.append((p.string(p.new_id(), 464, 16, BLACK, FONT_MED, "of the terminal (AUX-N)", transparent=True, justification=1), 8, 352))
+    kids.append((p.string_fixed(VARIANT_TEXT, 464, 16, BLACK, FONT_MED, "AUX-N", VARIANT_LEN, justification=1), 8, 400))
     kids.append((p.string(p.new_id(), 464, 12, BLACK, FONT_SMALL, "Pechenikov / isobus-seeder-esp32", transparent=True, justification=1), 8, 450))
     p.data_mask(MASK_MAIN, BLACK, kids)
 
@@ -137,6 +146,8 @@ def main():
         f"\tconstexpr std::uint16_t WORKING_SET = {WORKING_SET};",
         f"\tconstexpr std::uint16_t MASK_MAIN = {MASK_MAIN};",
         f"\tconstexpr std::uint16_t BOX_FIRST = {BOX_FIRST}; ///< кутийка на бутон N = BOX_FIRST + N - 1",
+        f"\tconstexpr std::uint16_t VARIANT_TEXT = {VARIANT_TEXT};",
+        f"\tconstexpr std::uint16_t VARIANT_LEN = {VARIANT_LEN};",
         f"\tconstexpr std::uint16_t AUX_INPUT_FIRST = {AUX_INPUT_FIRST}; ///< AUX-N вход на бутон N = AUX_INPUT_FIRST + N - 1",
         "} // namespace joystick_ids",
         "",

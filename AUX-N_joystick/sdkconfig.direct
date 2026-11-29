@@ -1,0 +1,3 @@
+# Вариант „AUX-N + директни кадри“ (за AgIsoVirtualTerminal):
+#   idf.py -B build-direct -D SDKCONFIG=sdkconfig.build-direct -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.direct" build
+CONFIG_JOYSTICK_DIRECT_FRAMES=y

@@ -7,6 +7,7 @@
 #include "logic/seeder_logic.hpp"
 #include "settings.hpp"
 #include "ui/aux_functions.hpp"
+#include "ui/direct_joystick.hpp"
 #include "ui/texts.hpp"
 #include "ui/vt_screen.hpp"
 
@@ -43,6 +44,8 @@ namespace
 		seeder::SeederLogic logic(params);
 		ui::VtScreen screen(language);
 		ui::Sink &vt = isobus_app::vt_sink();
+		direct_joystick::DirectJoystick directJoystick;
+		bool directWasConnected = false;
 		bool vtWasConnected = false;
 		std::uint32_t lastVtRefreshMs = 0;
 		std::uint32_t lastCanCheckMs = 0;
@@ -53,6 +56,7 @@ namespace
 			const std::uint32_t now = now_ms();
 			const seeder::Inputs inputs = io::read_inputs(now, params.get(seeder::ParamId::FanPulsesPerRev));
 			const seeder::TcInput tcInput = isobus_app::tc().input();
+			const bool joystickDirect = (1 == params.get(seeder::ParamId::JoystickMode)); // 0 = AUX-N, 1 = пряк
 			int commands = 0;
 
 			// TC превключи автоматичния контрол на секциите от своя екран
@@ -80,7 +84,18 @@ namespace
 						commands++;
 					}
 				}
-				else if (app_events::Type::AuxFunction == event.type)
+				else if (app_events::Type::JoystickState == event.type)
+				{
+					// Пряк режим: само ако е избран в настройките, иначе кадрите се игнорират
+					if (joystickDirect)
+					{
+						joystick_protocol::State state;
+						state.buttons = static_cast<std::uint16_t>(event.value & 0xFFFF);
+						state.count = static_cast<std::uint8_t>((event.value >> 16) & 0xFF);
+						directJoystick.on_state(now, state);
+					}
+				}
+				else if ((app_events::Type::AuxFunction == event.type) && !joystickDirect)
 				{
 					// AUX-N бутон от джойстика: същата команда като бутона на екрана
 					const seeder::Command cmd = aux_functions::on_event(event.objectId, static_cast<std::uint16_t>(event.value));
@@ -108,6 +123,34 @@ namespace
 						}
 						ESP_LOGI(TAG, "Параметър %s = %ld", seeder::PARAM_DEFS[static_cast<std::size_t>(change.id)].nvsKey, static_cast<long>(stored));
 					}
+				}
+			}
+
+			// Пряк режим: команди при натискане на бутон (каквото не се побере, остава за следващия цикъл)
+			if (!joystickDirect && directJoystick.connected())
+			{
+				directJoystick.reset();
+			}
+			if (commands < MAX_COMMANDS_PER_CYCLE)
+			{
+				seeder::Command joystickCommands[MAX_COMMANDS_PER_CYCLE];
+				const int n = directJoystick.update(now, joystickCommands, MAX_COMMANDS_PER_CYCLE - commands);
+				for (int i = 0; i < n; i++)
+				{
+					logic.command(joystickCommands[i]);
+					commands++;
+				}
+			}
+			if (directJoystick.connected() != directWasConnected)
+			{
+				directWasConnected = directJoystick.connected();
+				if (directWasConnected)
+				{
+					ESP_LOGI(TAG, "Джойстик (пряк режим) свързан");
+				}
+				else
+				{
+					ESP_LOGW(TAG, "Джойстик (пряк режим) прекъснат");
 				}
 			}
 

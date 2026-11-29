@@ -13,6 +13,7 @@ namespace app_events
 		TcSectionControlState, ///< TC превключи автоматичния контрол на секциите (value 1 = авто, 0 = ръчно)
 		AuxFunction, ///< AUX-N: objectId = функция, value = стойност 1 (0 пуснат, 1 натиснат, 2 задържан)
 		AuxAssignmentFailed, ///< терминалът отказа запазеното задаване на бутоните
+		JoystickState, ///< пряк режим: value = бутони (бит 0..15) | брой бутони << 16
 	};
 
 	struct Event
