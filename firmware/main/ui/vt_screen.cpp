@@ -31,6 +31,9 @@ namespace ui
 		sentStrings.clear();
 		sentNumbers.clear();
 		sentColours.clear();
+		sentFills.clear();
+		sentVisible.clear();
+		sentPositions.clear();
 		activeMask = 0;
 		if (0 == wantedMask)
 		{
@@ -70,6 +73,79 @@ namespace ui
 		{
 			sentColours[id] = colour;
 		}
+	}
+
+	void VtScreen::put_fill(Sink &sink, std::uint16_t id, std::uint8_t colour)
+	{
+		auto it = sentFills.find(id);
+		if (((it == sentFills.end()) || (it->second != colour)) && sink.change_fill_colour(id, colour))
+		{
+			sentFills[id] = colour;
+		}
+	}
+
+	void VtScreen::put_visible(Sink &sink, std::uint16_t id, bool visible)
+	{
+		auto it = sentVisible.find(id);
+		if (((it == sentVisible.end()) || (it->second != visible)) && sink.set_visible(id, visible))
+		{
+			sentVisible[id] = visible;
+		}
+	}
+
+	void VtScreen::put_position(Sink &sink, std::uint16_t id, std::uint16_t parent, std::int16_t x, std::int16_t y)
+	{
+		const std::int32_t packed = (static_cast<std::int32_t>(x) << 16) | static_cast<std::uint16_t>(y);
+		auto it = sentPositions.find(id);
+		if (((it == sentPositions.end()) || (it->second != packed)) && sink.move_child(id, parent, x, y))
+		{
+			sentPositions[id] = packed;
+		}
+	}
+
+	void VtScreen::refresh_graphics(const ScreenInput &in, Sink &sink, const std::uint8_t sectionColours[2])
+	{
+		// Апаратите – същият цвят като надписите на секциите
+		put_fill(sink, vt_ids::FILL_METER1, sectionColours[0]);
+		put_fill(sink, vt_ids::FILL_METER2, sectionColours[1]);
+
+		// Бункер: син, при празен – червен
+		put_fill(sink, vt_ids::FILL_HOPPER, in.inputs.hopperEmpty ? static_cast<std::uint8_t>(COLOUR_RED) : static_cast<std::uint8_t>(vt_ids::COLOUR_HOPPER));
+
+		// Перка: зелена при обороти, сива спряна, червена при ниски обороти
+		const bool fanLow = (0 != (in.status.activeAlarms & seeder::alarm_bit(Alarm::FanLow)));
+		put_fill(sink, vt_ids::FILL_FAN, fanLow ? COLOUR_RED : ((in.inputs.fanRpm >= 1.0f) ? COLOUR_LIME : COLOUR_SILVER));
+
+		// Крила: прибрани / разгънати / между тях (движат се или датчиците не са сигурни)
+		std::uint16_t wings = vt_ids::GFX_WINGS_MID;
+		if (in.inputs.wingsIn && !in.inputs.wingsOut)
+		{
+			wings = vt_ids::GFX_WINGS_IN;
+		}
+		else if (in.inputs.wingsOut && !in.inputs.wingsIn)
+		{
+			wings = vt_ids::GFX_WINGS_OUT;
+		}
+		for (std::uint16_t id : { vt_ids::GFX_WINGS_OUT, vt_ids::GFX_WINGS_MID, vt_ids::GFX_WINGS_IN })
+		{
+			if (id != wings)
+			{
+				put_visible(sink, id, false); // първо скриваме, после показваме – никога две наведнъж
+			}
+		}
+		put_visible(sink, wings, true);
+
+		// Машината: долу ботушите опират в земята, горе – 20 px по-високо, между тях – по средата
+		std::int16_t y = static_cast<std::int16_t>(vt_ids::MACHINE_Y_MIDDLE);
+		if (in.inputs.lowered && !in.inputs.raised)
+		{
+			y = static_cast<std::int16_t>(vt_ids::MACHINE_Y_LOWERED);
+		}
+		else if (in.inputs.raised && !in.inputs.lowered)
+		{
+			y = static_cast<std::int16_t>(vt_ids::MACHINE_Y_RAISED);
+		}
+		put_position(sink, vt_ids::GFX_MACHINE, vt_ids::MASK_MAIN, static_cast<std::int16_t>(vt_ids::MACHINE_X), y);
 	}
 
 	void VtScreen::set_mask(Sink &sink, std::uint16_t mask)
@@ -186,6 +262,7 @@ namespace ui
 		const std::uint16_t sectionIds[2] = { vt_ids::STR_SECTION1, vt_ids::STR_SECTION2 };
 		const std::uint16_t sectionLens[2] = { vt_ids::STR_SECTION1_LEN, vt_ids::STR_SECTION2_LEN };
 		const Id sectionNames[2] = { Id::Section1, Id::Section2 };
+		std::uint8_t sectionColours[2] = { COLOUR_SILVER, COLOUR_SILVER };
 		for (int i = 0; i < 2; i++)
 		{
 			const bool on = in.outputs.clutch[i];
@@ -194,8 +271,10 @@ namespace ui
 			label += " ";
 			label += texts::get(L, on ? Id::SectionOn : Id::SectionOff);
 			put_string(sink, sectionIds[i], label, sectionLens[i]);
-			put_background(sink, sectionIds[i], on ? COLOUR_LIME : (wanted ? COLOUR_YELLOW : COLOUR_SILVER));
+			sectionColours[i] = on ? COLOUR_LIME : (wanted ? COLOUR_YELLOW : COLOUR_SILVER);
+			put_background(sink, sectionIds[i], sectionColours[i]);
 		}
+		refresh_graphics(in, sink, sectionColours);
 
 		// --- вентилатор, бункер, ботуши
 		const float rpm = (in.inputs.fanRpm > 0.0f) ? in.inputs.fanRpm : 0.0f;

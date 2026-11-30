@@ -5,6 +5,7 @@
 
 #include <cstdio>
 #include <map>
+#include <vector>
 #include <string>
 
 namespace
@@ -61,6 +62,35 @@ namespace
 			sends++;
 			return online;
 		}
+		bool change_fill_colour(std::uint16_t id, std::uint8_t c) override
+		{
+			fills[id] = c;
+			sends++;
+			return online;
+		}
+		bool set_visible(std::uint16_t id, bool v) override
+		{
+			visible[id] = v;
+			order.push_back(v ? id : static_cast<std::uint16_t>(0x8000 | id));
+			sends++;
+			return online;
+		}
+		bool move_child(std::uint16_t id, std::uint16_t parent, std::int16_t x, std::int16_t y) override
+		{
+			positions[id] = { parent, x, y };
+			sends++;
+			return online;
+		}
+		struct Position
+		{
+			std::uint16_t parent;
+			std::int16_t x;
+			std::int16_t y;
+		};
+		std::map<std::uint16_t, std::uint8_t> fills;
+		std::map<std::uint16_t, bool> visible;
+		std::map<std::uint16_t, Position> positions;
+		std::vector<std::uint16_t> order;
 		std::map<std::uint16_t, std::string> strings;
 		std::map<std::uint16_t, std::uint32_t> numbers;
 		std::map<std::uint16_t, std::uint8_t> colours;
@@ -176,7 +206,7 @@ namespace
 		screen.refresh(in, sink);
 		CHECK(sink.colours[vt_ids::STR_SECTION1] == ui::COLOUR_LIME);
 		CHECK(sink.strings[vt_ids::STR_SECTION1] == texts::to_vt(texts::Lang::Bg, "ЛЯВА ВКЛ", vt_ids::STR_SECTION1_LEN));
-		CHECK(sink.sends == before + 2);
+		CHECK(sink.sends == before + 3); // надпис + фон + цвят на апарата
 
 		// след повторно свързване се изпраща всичко
 		screen.on_connected();
@@ -262,6 +292,64 @@ namespace
 		CHECK(sink.numbers[vt_ids::IN_LiftMaxMs] == 1000);
 	}
 
+	void test_graphics()
+	{
+		std::printf("graphics\n");
+		ui::VtScreen screen(texts::Lang::Bg);
+		FakeSink sink;
+		screen.on_connected();
+		auto in = base_input(); // долу, крилата разгънати, вентилатор 3200
+		screen.refresh(in, sink);
+		CHECK(sink.positions[vt_ids::GFX_MACHINE].parent == vt_ids::MASK_MAIN);
+		CHECK(sink.positions[vt_ids::GFX_MACHINE].x == vt_ids::MACHINE_X);
+		CHECK(sink.positions[vt_ids::GFX_MACHINE].y == vt_ids::MACHINE_Y_LOWERED);
+		CHECK(sink.visible[vt_ids::GFX_WINGS_OUT] && !sink.visible[vt_ids::GFX_WINGS_IN] && !sink.visible[vt_ids::GFX_WINGS_MID]);
+		CHECK(sink.fills[vt_ids::FILL_HOPPER] == vt_ids::COLOUR_HOPPER);
+		CHECK(sink.fills[vt_ids::FILL_FAN] == ui::COLOUR_LIME);
+		CHECK(sink.fills[vt_ids::FILL_METER1] == ui::COLOUR_SILVER);
+
+		// лявата секция работи, дясната е поискана, но блокирана
+		in.status.mode = seeder::Mode::Manual;
+		in.outputs.clutch[0] = true;
+		in.status.manualSection[1] = true;
+		screen.refresh(in, sink);
+		CHECK(sink.fills[vt_ids::FILL_METER1] == ui::COLOUR_LIME);
+		CHECK(sink.fills[vt_ids::FILL_METER2] == ui::COLOUR_YELLOW);
+
+		// вдигната, крилата прибрани: първо се скрива старото, после се показва новото
+		in.inputs.lowered = false;
+		in.inputs.raised = true;
+		in.inputs.wingsOut = false;
+		in.inputs.wingsIn = true;
+		sink.order.clear();
+		screen.refresh(in, sink);
+		CHECK(sink.positions[vt_ids::GFX_MACHINE].y == vt_ids::MACHINE_Y_RAISED);
+		CHECK(sink.visible[vt_ids::GFX_WINGS_IN] && !sink.visible[vt_ids::GFX_WINGS_OUT]);
+		CHECK(!sink.order.empty() && sink.order.back() == vt_ids::GFX_WINGS_IN);
+
+		// крилата между двата датчика и машината по средата
+		in.inputs.wingsIn = false;
+		in.inputs.raised = false;
+		screen.refresh(in, sink);
+		CHECK(sink.visible[vt_ids::GFX_WINGS_MID] && !sink.visible[vt_ids::GFX_WINGS_IN]);
+		CHECK(sink.positions[vt_ids::GFX_MACHINE].y == vt_ids::MACHINE_Y_MIDDLE);
+
+		// празен бункер, вентилаторът спрял, после ниски обороти (аларма)
+		in.inputs.hopperEmpty = true;
+		in.inputs.fanRpm = 0.0f;
+		screen.refresh(in, sink);
+		CHECK(sink.fills[vt_ids::FILL_HOPPER] == ui::COLOUR_RED);
+		CHECK(sink.fills[vt_ids::FILL_FAN] == ui::COLOUR_SILVER);
+		in.status.activeAlarms = seeder::alarm_bit(seeder::Alarm::FanLow);
+		screen.refresh(in, sink);
+		CHECK(sink.fills[vt_ids::FILL_FAN] == ui::COLOUR_RED);
+
+		// без промяна – нищо не се изпраща
+		const int before = sink.sends;
+		screen.refresh(in, sink);
+		CHECK(sink.sends == before);
+	}
+
 	void test_reject_message()
 	{
 		std::printf("reject message\n");
@@ -287,6 +375,7 @@ int main()
 	test_offline_retry();
 	test_keys_and_masks();
 	test_numeric_input();
+	test_graphics();
 	test_reject_message();
 	if (0 == failures)
 	{

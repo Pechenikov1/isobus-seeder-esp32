@@ -11,6 +11,7 @@ AgIsoStack++ го мащабира автоматично към термина�
 
 Стартиране от корена на проекта:  python3 tools/gen_pool.py
 """
+import math
 import re
 import struct
 import sys
@@ -33,6 +34,18 @@ FONT_H = {F6x8: 8, F8x8: 8, F8x12: 12, F12x16: 16, F16x16: 16, F16x24: 24, F24x3
 # ---------------------------------------------------------------- типове обекти
 T_WORKING_SET, T_DATA_MASK, T_ALARM_MASK, T_CONTAINER, T_SOFT_KEY_MASK, T_KEY = 0, 1, 2, 3, 4, 5
 T_INPUT_NUMBER, T_OUTPUT_STRING, T_OUTPUT_NUMBER = 9, 11, 12
+T_OUTPUT_RECTANGLE, T_OUTPUT_ELLIPSE, T_OUTPUT_POLYGON = 14, 15, 16
+T_LINE_ATTRIBUTES, T_FILL_ATTRIBUTES = 24, 25
+FILL_WITH_COLOUR = 2
+
+
+def web_colour(r, g, b):
+    """Цвят от стандартната VT палитра 16..231 (r, g, b = 0..5 -> 0x00, 0x33 ... 0xFF)"""
+    return 16 + 36 * r + 6 * g + b
+
+
+HOPPER_BLUE = web_colour(1, 2, 4)  # 0x3366CC
+SOIL_BROWN = web_colour(3, 2, 1)  # 0x996633
 T_FONT_ATTRIBUTES = 23
 T_AUX_FUNCTION2 = 31
 AUX_BOOLEAN_MOMENTARY = 2
@@ -90,6 +103,30 @@ for name, num, _ in DYN_STRINGS:
 DYN_LEN = {name: length for name, _, length in DYN_STRINGS}
 
 NUM_FAN_RPM = oid("NUM_FAN_RPM", 5001)
+
+# --- графика на основния екран (изглед отзад): бункер, апарати, крила, вентилатор
+FILL_HOPPER = oid("FILL_HOPPER", 9001)
+FILL_METER1 = oid("FILL_METER1", 9002)
+FILL_METER2 = oid("FILL_METER2", 9003)
+FILL_FAN = oid("FILL_FAN", 9004)
+FILL_STEEL = oid("FILL_STEEL", 9005)
+FILL_FRAME = oid("FILL_FRAME", 9006)
+FILL_SOIL = oid("FILL_SOIL", 9007)
+LINE_WHITE = oid("LINE_WHITE", 9101)
+GFX_MACHINE = oid("GFX_MACHINE", 9201)
+GFX_WINGS_OUT = oid("GFX_WINGS_OUT", 9202)
+GFX_WINGS_MID = oid("GFX_WINGS_MID", 9203)
+GFX_WINGS_IN = oid("GFX_WINGS_IN", 9204)
+GFX_FAN = oid("GFX_FAN", 9205)
+
+# Положение на машината на екрана (спусната – ботушите опират в земята, вдигната – 20 px по-горе)
+GFX_CONSTANTS = {
+    "MACHINE_X": 20,
+    "MACHINE_Y_LOWERED": 78,
+    "MACHINE_Y_MIDDLE": 68,
+    "MACHINE_Y_RAISED": 58,
+    "COLOUR_HOPPER": HOPPER_BLUE,
+}
 
 # ---------------------------------------------------------------- параметрите (четат се от params.hpp)
 
@@ -268,6 +305,42 @@ class Pool:
         data = u16(object_id) + u8(T_KEY) + u8(bg) + u8(key_code) + u8(len(children)) + u8(0) + children6(children)
         return self.add(object_id, data)
 
+    def line_attributes(self, object_id, colour, width=1):
+        return self.add(object_id, u16(object_id) + u8(T_LINE_ATTRIBUTES) + u8(colour) + u8(width) + u16(0xFFFF) + u8(0))
+
+    def fill_attributes(self, object_id, colour):
+        return self.add(object_id, u16(object_id) + u8(T_FILL_ATTRIBUTES) + u8(FILL_WITH_COLOUR) + u8(colour) + u16(NULL_ID) + u8(0))
+
+    def rect(self, width, height, fill, line=None):
+        oid_ = self.new_id()
+        data = (u16(oid_) + u8(T_OUTPUT_RECTANGLE) + u16(line if line else NULL_ID) + u16(width) + u16(height) +
+                u8(0 if line else 0x0F) + u16(fill) + u8(0))
+        return self.add(oid_, data)
+
+    def ellipse(self, width, height, fill, line=None):
+        oid_ = self.new_id()
+        data = (u16(oid_) + u8(T_OUTPUT_ELLIPSE) + u16(line if line else NULL_ID) + u16(width) + u16(height) +
+                u8(0) + u8(0) + u8(0) + u16(fill) + u8(0))
+        return self.add(oid_, data)
+
+    def polygon(self, points, fill, line=None):
+        """Затворен многоъгълник; точките са спрямо горния ляв ъгъл на обекта"""
+        xs = [x for x, _ in points]
+        ys = [y for _, y in points]
+        x0, y0 = min(xs), min(ys)
+        width, height = max(xs) - x0 + 1, max(ys) - y0 + 1
+        oid_ = self.new_id()
+        data = (u16(oid_) + u8(T_OUTPUT_POLYGON) + u16(width) + u16(height) + u16(line if line else NULL_ID) + u16(fill) +
+                u8(0) + u8(len(points)) + u8(0))
+        data += b"".join(u16(x - x0) + u16(y - y0) for x, y in points)
+        self.add(oid_, data)
+        return oid_, x0, y0
+
+    def container(self, object_id, width, height, children, hidden=False):
+        data = (u16(object_id) + u8(T_CONTAINER) + u16(width) + u16(height) + u8(1 if hidden else 0) + u8(len(children)) +
+                u8(0) + children6(children))
+        return self.add(object_id, data)
+
     def aux_function(self, object_id, bg, function_type, children):
         data = u16(object_id) + u8(T_AUX_FUNCTION2) + u8(bg) + u8(function_type & 0x1F) + u8(len(children)) + children6(children)
         return self.add(object_id, data)
@@ -315,6 +388,66 @@ class Pool:
         return b"".join(self.objects[i] for i in order)
 
 
+def build_graphics(p):
+    """Стилизирана сеялка отзад: син бункер, два апарата, рама с ботуши, крила (3 положения) и вентилатор."""
+    p.line_attributes(LINE_WHITE, WHITE)
+    p.fill_attributes(FILL_HOPPER, HOPPER_BLUE)
+    p.fill_attributes(FILL_METER1, SILVER)
+    p.fill_attributes(FILL_METER2, SILVER)
+    p.fill_attributes(FILL_FAN, SILVER)
+    p.fill_attributes(FILL_STEEL, SILVER)
+    p.fill_attributes(FILL_FRAME, GREY)
+    p.fill_attributes(FILL_SOIL, SOIL_BROWN)
+
+    def boot():
+        return p.rect(6, 36, FILL_STEEL)
+
+    # Крила – всяко положение е отделен контейнер; показва се само едното
+    out_kids = [(p.rect(112, 10, FILL_STEEL, LINE_WHITE), 8, 104), (p.rect(112, 10, FILL_STEEL, LINE_WHITE), 320, 104)]
+    for x in (22, 57, 92, 342, 377, 412):
+        out_kids.append((boot(), x, 114))
+    p.container(GFX_WINGS_OUT, 440, 150, out_kids)
+
+    in_kids = [(p.rect(10, 112, FILL_STEEL, LINE_WHITE), 110, 0), (p.rect(10, 112, FILL_STEEL, LINE_WHITE), 320, 0)]
+    for y in (10, 45, 80):
+        in_kids.append((p.rect(30, 6, FILL_STEEL), 80, y))
+        in_kids.append((p.rect(30, 6, FILL_STEEL), 330, y))
+    p.container(GFX_WINGS_IN, 440, 150, in_kids, hidden=True)
+
+    left = [(124, 105), (116, 113), (37, 34), (45, 26)]
+    right = [(440 - x, y) for x, y in left]
+    mid_kids = []
+    for pts in (left, right):
+        pid, x0, y0 = p.polygon(pts, FILL_STEEL, LINE_WHITE)
+        mid_kids.append((pid, x0, y0))
+    p.container(GFX_WINGS_MID, 440, 150, mid_kids, hidden=True)
+
+    # Машината: бункер, апарати, рама, ботуши, крила
+    hopper, hx, hy = p.polygon([(160, 8), (279, 8), (249, 79), (190, 79)], FILL_HOPPER, LINE_WHITE)
+    machine = [
+        (p.rect(128, 6, FILL_FRAME, LINE_WHITE), 156, 2),  # капак
+        (hopper, hx, hy),
+        (p.rect(26, 18, FILL_METER1, LINE_WHITE), 181, 82),  # апарат ляв
+        (p.rect(26, 18, FILL_METER2, LINE_WHITE), 233, 82),  # апарат десен
+        (p.rect(200, 10, FILL_FRAME, LINE_WHITE), 120, 104),  # рама
+    ]
+    for i in range(6):
+        machine.append((boot(), 132 + i * 35, 114))
+    machine += [(GFX_WINGS_OUT, 0, 0), (GFX_WINGS_MID, 0, 0), (GFX_WINGS_IN, 0, 0)]
+    p.container(GFX_MACHINE, 440, 150, machine)
+
+    # Вентилатор – перка с три лопатки (48 x 48)
+    blades = []
+    for angle in (-90, 30, 150):
+        def pt(r, da):
+            a = math.radians(angle + da)
+            return (int(round(24 + r * math.cos(a))), int(round(24 + r * math.sin(a))))
+        pid, x0, y0 = p.polygon([pt(5, -40), pt(20, -14), pt(23, 0), pt(20, 14), pt(5, 40)], FILL_FAN, LINE_WHITE)
+        blades.append((pid, x0, y0))
+    blades.append((p.ellipse(10, 10, FILL_FRAME, LINE_WHITE), 19, 19))
+    p.container(GFX_FAN, 48, 48, blades)
+
+
 def build(lang, params):
     t = TEXT[lang]
     p = Pool(lang)
@@ -348,34 +481,35 @@ def build(lang, params):
     p.soft_key_mask(SKM_SETTINGS, BLACK, [IDS["KEY_BACK"]])
     p.soft_key_mask(SKM_ALARM, BLACK, [IDS["KEY_ACK"]])
 
-    # --- основен екран
+    # --- основен екран: горе графика (изглед отзад), отдолу редове с текст
+    build_graphics(p)
     kids = []
     kids.append((p.label(t["title"], FONT_TITLE), 8, 6))
     kids.append((p.string(IDS["STR_MODE"], 7 * 16 + 8, 28, YELLOW, FONT_BIG_BLACK, "", DYN_LEN["STR_MODE"], justification=1), MASK_PX - 7 * 16 - 16, 4))
     kids.append((p.string(IDS["STR_TC"], 16 * 12, 16, BLACK, FONT_MED, "TC: ---", DYN_LEN["STR_TC"]), 8, 40))
 
-    y = 70
-    rows = [("lbl_position", "STR_POSITION"), ("lbl_wings", "STR_WINGS"), ("lbl_sequence", "STR_SEQUENCE")]
-    for lbl, dyn in rows:
+    kids.append((p.rect(MASK_PX, 5, FILL_SOIL), 0, 228))  # земя
+    kids.append((GFX_MACHINE, GFX_CONSTANTS["MACHINE_X"], GFX_CONSTANTS["MACHINE_Y_LOWERED"]))
+    kids.append((GFX_FAN, 426, 34))
+    kids.append((p.string(IDS["STR_SECTION1"], 150, 18, SILVER, FONT_INPUT, t["sec1"], DYN_LEN["STR_SECTION1"], justification=1), 40, 236))
+    kids.append((p.string(IDS["STR_SECTION2"], 150, 18, SILVER, FONT_INPUT, t["sec2"], DYN_LEN["STR_SECTION2"], justification=1), 290, 236))
+
+    y = 260
+    row_h = 28
+    for lbl, dyn in [("lbl_position", "STR_POSITION"), ("lbl_wings", "STR_WINGS"), ("lbl_sequence", "STR_SEQUENCE")]:
         kids.append((p.label(t[lbl], FONT_MED), 8, y + 4))
         kids.append((p.string(IDS[dyn], DYN_LEN[dyn] * 16, 24, BLACK, FONT_BIG, "", DYN_LEN[dyn]), 170, y))
-        y += 40
-
-    # секции – цветни полета
-    y += 6
-    kids.append((p.string(IDS["STR_SECTION1"], 228, 60, SILVER, FONT_BIG_BLACK, t["sec1"], DYN_LEN["STR_SECTION1"], justification=1), 8, y))
-    kids.append((p.string(IDS["STR_SECTION2"], 228, 60, SILVER, FONT_BIG_BLACK, t["sec2"], DYN_LEN["STR_SECTION2"], justification=1), 244, y))
-    y += 76
+        y += row_h
 
     kids.append((p.label(t["lbl_fan"], FONT_MED), 8, y + 4))
     p.output_number(NUM_FAN_RPM, 6 * 16, 24, BLACK, FONT_BIG, 0, justification=2)
     kids.append((NUM_FAN_RPM, 170, y))
     kids.append((p.label(t["lbl_rpm"], FONT_MED), 274, y + 4))
-    y += 40
+    y += row_h
     for lbl, dyn in [("lbl_hopper", "STR_HOPPER"), ("lbl_boots", "STR_BOOTS")]:
         kids.append((p.label(t[lbl], FONT_MED), 8, y + 4))
         kids.append((p.string(IDS[dyn], DYN_LEN[dyn] * 16, 24, BLACK, FONT_BIG, "", DYN_LEN[dyn]), 170, y))
-        y += 40
+        y += row_h
     y += 6
     kids.append((p.string(IDS["STR_MESSAGE"], DYN_LEN["STR_MESSAGE"] * 12, 16, BLACK, FONT_MED, "", DYN_LEN["STR_MESSAGE"]), 8, y))
     assert y + 16 <= MASK_PX, "основният екран не се побира"
@@ -440,6 +574,9 @@ def write_header(params, path):
     lines.append("")
     for name, _, length in DYN_STRINGS:
         lines.append(f"\tconstexpr std::uint16_t {name}_LEN = {length};")
+    lines.append("")
+    for name, value in GFX_CONSTANTS.items():
+        lines.append(f"\tconstexpr std::uint16_t {name} = {value};")
     lines += [
         "",
         "\tstruct SettingField",

@@ -9,6 +9,7 @@
 #include "isobus/hardware_integration/can_hardware_interface.hpp"
 #include "isobus/hardware_integration/twai_plugin.hpp"
 #include "isobus/isobus/can_NAME.hpp"
+#include "isobus/isobus/can_constants.hpp"
 #include "isobus/isobus/can_network_manager.hpp"
 #include "isobus/isobus/can_partnered_control_function.hpp"
 #include "isobus/isobus/can_stack_logger.hpp"
@@ -95,6 +96,27 @@ namespace isobus_app
 			bool change_active_mask(std::uint16_t maskId) override
 			{
 				return vt_connected() && vtClient->send_change_active_mask(vt_ids::WORKING_SET, maskId);
+			}
+			bool change_fill_colour(std::uint16_t fillAttributesId, std::uint8_t colour) override
+			{
+				return vt_connected() &&
+				  vtClient->send_change_fill_attributes(fillAttributesId,
+				                                        isobus::VirtualTerminalClient::FillType::FillWithSpecifiedColourInFillColourAttribute,
+				                                        colour,
+				                                        isobus::NULL_OBJECT_ID);
+			}
+			bool set_visible(std::uint16_t objectId, bool visible) override
+			{
+				return vt_connected() &&
+				  vtClient->send_hide_show_object(objectId,
+				                                  visible ? isobus::VirtualTerminalClient::HideShowObjectCommand::ShowObject :
+				                                            isobus::VirtualTerminalClient::HideShowObjectCommand::HideObject);
+			}
+			bool move_child(std::uint16_t objectId, std::uint16_t parentId, std::int16_t x, std::int16_t y) override
+			{
+				// autoScale: координатите се мащабират за терминала, както и самият пул
+				return vt_connected() &&
+				  vtClient->send_change_child_position(objectId, parentId, static_cast<std::uint16_t>(x), static_cast<std::uint16_t>(y), true);
 			}
 		};
 		VtSink vtSinkInstance;
