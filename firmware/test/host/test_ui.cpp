@@ -281,30 +281,30 @@ namespace
 		FakeSink sink;
 		screen.on_connected();
 		auto in = base_input();
-		// само предупреждение – екран „ВНИМАНИЕ“
+		// всички аларми отварят един и същ екран „АЛАРМА“
 		in.status.activeAlarms = seeder::alarm_bit(seeder::Alarm::FanLow);
 		in.status.unackedAlarms = in.status.activeAlarms;
 		screen.refresh(in, sink);
 		CHECK(sink.mask == vt_ids::MASK_ALARM);
-		// идва сериозна аларма – „АЛАРМА“, и тя се изписва първа
+		// идва сериозна аларма – тя се изписва първа
 		in.status.activeAlarms |= seeder::alarm_bit(seeder::Alarm::BlockedRight);
 		in.status.unackedAlarms = in.status.activeAlarms;
 		screen.refresh(in, sink);
-		CHECK(sink.mask == vt_ids::MASK_ALARM_HIGH);
+		CHECK(sink.mask == vt_ids::MASK_ALARM);
 		CHECK(sink.strings[vt_ids::STR_ALARM_TEXT] == texts::to_vt(texts::Lang::Bg, "Задръстен ботуш ДЯСНО", vt_ids::STR_ALARM_TEXT_LEN));
 		CHECK(sink.strings[vt_ids::STR_ALARM_MORE] == texts::to_vt(texts::Lang::Bg, "+ още аларми", vt_ids::STR_ALARM_MORE_LEN));
-		// сериозната е потвърдена, предупреждението още не – обратно на „ВНИМАНИЕ“
+		// сериозната е потвърдена, другата още не – екранът остава, с нейния текст
 		in.status.unackedAlarms = seeder::alarm_bit(seeder::Alarm::FanLow);
 		screen.refresh(in, sink);
 		CHECK(sink.mask == vt_ids::MASK_ALARM);
 		CHECK(sink.strings[vt_ids::STR_ALARM_TEXT] == texts::to_vt(texts::Lang::Bg, "Ниски обороти вентилатор", vt_ids::STR_ALARM_TEXT_LEN));
-		// всички са сериозни: таймаути и датчици
+		// всяка аларма поотделно – един и същ екран
 		for (auto a : { seeder::Alarm::LiftTimeout, seeder::Alarm::LowerTimeout, seeder::Alarm::WingsInTimeout, seeder::Alarm::WingsOutTimeout,
 		                seeder::Alarm::BlockedLeft, seeder::Alarm::LiftSensorsConflict, seeder::Alarm::WingSensorsConflict })
 		{
 			in.status.unackedAlarms = seeder::alarm_bit(a);
 			screen.refresh(in, sink);
-			CHECK(sink.mask == vt_ids::MASK_ALARM_HIGH);
+			CHECK(sink.mask == vt_ids::MASK_ALARM);
 		}
 		in.status.unackedAlarms = seeder::alarm_bit(seeder::Alarm::HopperEmpty);
 		screen.refresh(in, sink);

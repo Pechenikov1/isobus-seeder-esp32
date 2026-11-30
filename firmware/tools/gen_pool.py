@@ -46,11 +46,10 @@ def web_colour(r, g, b):
 
 HOPPER_BLUE = web_colour(1, 2, 4)  # 0x3366CC
 SOIL_BROWN = web_colour(3, 2, 1)  # 0x996633
-WARNING_ORANGE = web_colour(5, 2, 0)  # 0xFF6600
 
-# Алармен екран (ISO 11783-6): приоритет 0 = висок, 1 = среден; звук 0 = най-силен, 1 = среден
-ALARM_PRIORITY_HIGH, ALARM_PRIORITY_MEDIUM = 0, 1
-ACOUSTIC_HIGHEST, ACOUSTIC_MEDIUM = 0, 1
+# Алармен екран (ISO 11783-6): приоритет 0 = висок; звук 0 = най-висок приоритет (най-настойчив сигнал)
+ALARM_PRIORITY_HIGH = 0
+ACOUSTIC_HIGHEST = 0
 T_FONT_ATTRIBUTES = 23
 T_AUX_FUNCTION2 = 31
 AUX_BOOLEAN_MOMENTARY = 2
@@ -68,8 +67,7 @@ def oid(name, value):
 WORKING_SET = oid("WORKING_SET", 0)
 MASK_MAIN = oid("MASK_MAIN", 1000)
 MASK_SETTINGS = oid("MASK_SETTINGS", 1100)
-MASK_ALARM = oid("MASK_ALARM", 1200)  # „ВНИМАНИЕ“ – среден приоритет и звук
-MASK_ALARM_HIGH = oid("MASK_ALARM_HIGH", 1210)  # „АЛАРМА“ – висок приоритет и най-силен звук
+MASK_ALARM = oid("MASK_ALARM", 1200)  # „АЛАРМА“ – висок приоритет и най-силен звук за всички аларми
 SKM_MAIN = oid("SKM_MAIN", 2000)
 SKM_SETTINGS = oid("SKM_SETTINGS", 2100)
 SKM_ALARM = oid("SKM_ALARM", 2200)
@@ -206,7 +204,6 @@ TEXT = {
         "lbl_boots": "Ботуши:",
         "settings_title": "НАСТРОЙКИ",
         "alarm_title": "АЛАРМА",
-        "warning_title": "ВНИМАНИЕ",
         "alarm_hint": "Натиснете ПОТВЪРДИ",
         "hopper_empty": "ПРАЗЕН",
         "keys": {
@@ -230,7 +227,6 @@ TEXT = {
         "lbl_boots": "Boots:",
         "settings_title": "SETTINGS",
         "alarm_title": "ALARM",
-        "warning_title": "WARNING",
         "alarm_hint": "Press ACK",
         "hopper_empty": "EMPTY",
         "keys": {
@@ -559,20 +555,14 @@ def build(lang, params):
     assert y <= MASK_PX, "настройките не се побират"
     p.data_mask(MASK_SETTINGS, BLACK, SKM_SETTINGS, kids)
 
-    # --- аларми: два екрана с общи текстове – „АЛАРМА“ (червен, висок звук) и „ВНИМАНИЕ“ (оранжев, среден звук)
-    alarm_text = p.string(IDS["STR_ALARM_TEXT"], MASK_PX - 16, 24, BLACK, FONT_BIG, "", DYN_LEN["STR_ALARM_TEXT"], transparent=True, justification=1)
-    alarm_more = p.string(IDS["STR_ALARM_MORE"], MASK_PX - 16, 24, BLACK, FONT_BIG, "", DYN_LEN["STR_ALARM_MORE"], transparent=True, justification=1)
-    hint = p.label(t["alarm_hint"], FONT_MED, width=MASK_PX - 16, height=16, justification=1)
-    for mask_id, title, bg, priority, acoustic in (
-            (MASK_ALARM_HIGH, t["alarm_title"], RED, ALARM_PRIORITY_HIGH, ACOUSTIC_HIGHEST),
-            (MASK_ALARM, t["warning_title"], WARNING_ORANGE, ALARM_PRIORITY_MEDIUM, ACOUSTIC_MEDIUM)):
-        kids = [
-            (p.label(title, FONT_BIG, width=MASK_PX - 16, height=24, justification=1), 8, 40),
-            (alarm_text, 8, 160),
-            (alarm_more, 8, 200),
-            (hint, 8, 400),
-        ]
-        p.alarm_mask(mask_id, bg, SKM_ALARM, priority, acoustic, kids)
+    # --- аларма: един червен екран за всички аларми – висок приоритет и най-силен звук
+    kids = [
+        (p.label(t["alarm_title"], FONT_BIG, width=MASK_PX - 16, height=24, justification=1), 8, 40),
+        (p.string(IDS["STR_ALARM_TEXT"], MASK_PX - 16, 24, BLACK, FONT_BIG, "", DYN_LEN["STR_ALARM_TEXT"], transparent=True, justification=1), 8, 160),
+        (p.string(IDS["STR_ALARM_MORE"], MASK_PX - 16, 24, BLACK, FONT_BIG, "", DYN_LEN["STR_ALARM_MORE"], transparent=True, justification=1), 8, 200),
+        (p.label(t["alarm_hint"], FONT_MED, width=MASK_PX - 16, height=16, justification=1), 8, 400),
+    ]
+    p.alarm_mask(MASK_ALARM, RED, SKM_ALARM, ALARM_PRIORITY_HIGH, ACOUSTIC_HIGHEST, kids)
 
     # --- AUX-N функции (не са в маска – терминалът ги показва в менюто за задаване на бутони)
     for i, (name, lbl_bg, lbl_en) in enumerate(AUX_FUNCTIONS):

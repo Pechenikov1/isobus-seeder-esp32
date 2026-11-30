@@ -14,7 +14,7 @@ namespace ui
 
 		constexpr std::uint32_t REJECT_SHOW_MS = 4000;
 
-		/// Сериозни аларми – спира машината или има опасност от повреда (висок приоритет и звук)
+		/// Сериозни аларми – изписват се първи, когато има няколко
 		constexpr std::uint32_t SERIOUS_ALARMS = seeder::alarm_bit(Alarm::LiftTimeout) | seeder::alarm_bit(Alarm::LowerTimeout) |
 		  seeder::alarm_bit(Alarm::WingsInTimeout) | seeder::alarm_bit(Alarm::WingsOutTimeout) | seeder::alarm_bit(Alarm::BlockedLeft) |
 		  seeder::alarm_bit(Alarm::BlockedRight) | seeder::alarm_bit(Alarm::LiftSensorsConflict) | seeder::alarm_bit(Alarm::WingSensorsConflict);
@@ -360,8 +360,8 @@ namespace ui
 			put_number(sink, field.objectId, static_cast<std::uint32_t>(vtValue));
 		}
 
-		// --- аларма: нова непотвърдена аларма отваря алармения екран.
-		// Сериозните (хидравлика, ботуши, датчици) – екран „АЛАРМА“ с висок звук; останалите – „ВНИМАНИЕ“ със среден.
+		// --- аларма: нова непотвърдена аларма отваря червения екран „АЛАРМА“ (висок приоритет, най-силен звук).
+		// При няколко аларми първо се изписва сериозната (хидравлика, ботуши, датчици).
 		if (0 != st.unackedAlarms)
 		{
 			const std::uint32_t serious = st.unackedAlarms & SERIOUS_ALARMS;
@@ -376,7 +376,7 @@ namespace ui
 			           vt_ids::STR_ALARM_MORE,
 			           (count_bits(st.unackedAlarms) > 1) ? texts::get(L, Id::MoreAlarms) : "",
 			           vt_ids::STR_ALARM_MORE_LEN);
-			set_mask(sink, (0 != serious) ? vt_ids::MASK_ALARM_HIGH : vt_ids::MASK_ALARM);
+			set_mask(sink, vt_ids::MASK_ALARM);
 		}
 		else
 		{
