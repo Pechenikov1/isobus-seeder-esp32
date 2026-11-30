@@ -68,6 +68,12 @@ namespace
 			sends++;
 			return online;
 		}
+		bool change_line(std::uint16_t id, std::uint8_t c, std::uint8_t w) override
+		{
+			lines[id] = static_cast<std::uint16_t>((c << 8) | w);
+			sends++;
+			return online;
+		}
 		bool set_visible(std::uint16_t id, bool v) override
 		{
 			visible[id] = v;
@@ -89,6 +95,7 @@ namespace
 		};
 		std::map<std::uint16_t, std::uint8_t> fills;
 		std::map<std::uint16_t, bool> visible;
+		std::map<std::uint16_t, std::uint16_t> lines;
 		std::map<std::uint16_t, Position> positions;
 		std::vector<std::uint16_t> order;
 		std::map<std::uint16_t, std::string> strings;
@@ -305,6 +312,9 @@ namespace
 		CHECK(sink.positions[vt_ids::GFX_MACHINE].y == vt_ids::MACHINE_Y_LOWERED);
 		CHECK(sink.visible[vt_ids::GFX_WINGS_OUT] && !sink.visible[vt_ids::GFX_WINGS_IN] && !sink.visible[vt_ids::GFX_WINGS_MID]);
 		CHECK(sink.fills[vt_ids::FILL_HOPPER] == vt_ids::COLOUR_HOPPER);
+		CHECK(sink.lines[vt_ids::LINE_HOPPER] == ((ui::COLOUR_WHITE << 8) | 1));
+		CHECK(!sink.visible[vt_ids::GFX_HOPPER_EMPTY]);
+		CHECK(sink.visible[vt_ids::GFX_BOOTS] && sink.visible[vt_ids::GFX_BOOTS_WINGS_OUT] && sink.visible[vt_ids::GFX_BOOTS_WINGS_IN]);
 		CHECK(sink.fills[vt_ids::FILL_FAN] == ui::COLOUR_LIME);
 		CHECK(sink.fills[vt_ids::FILL_METER1] == ui::COLOUR_SILVER);
 
@@ -325,7 +335,16 @@ namespace
 		screen.refresh(in, sink);
 		CHECK(sink.positions[vt_ids::GFX_MACHINE].y == vt_ids::MACHINE_Y_RAISED);
 		CHECK(sink.visible[vt_ids::GFX_WINGS_IN] && !sink.visible[vt_ids::GFX_WINGS_OUT]);
-		CHECK(!sink.order.empty() && sink.order.back() == vt_ids::GFX_WINGS_IN);
+		CHECK(!sink.visible[vt_ids::GFX_BOOTS] && !sink.visible[vt_ids::GFX_BOOTS_WINGS_OUT] && !sink.visible[vt_ids::GFX_BOOTS_WINGS_IN]);
+		bool wingsInShownAfterHide = false;
+		for (std::size_t k = 0; k < sink.order.size(); k++)
+		{
+			if (sink.order[k] == vt_ids::GFX_WINGS_IN)
+			{
+				wingsInShownAfterHide = (k > 0) && (sink.order[k - 1] == (0x8000 | vt_ids::GFX_WINGS_OUT));
+			}
+		}
+		CHECK(wingsInShownAfterHide);
 
 		// крилата между двата датчика и машината по средата
 		in.inputs.wingsIn = false;
@@ -333,14 +352,25 @@ namespace
 		screen.refresh(in, sink);
 		CHECK(sink.visible[vt_ids::GFX_WINGS_MID] && !sink.visible[vt_ids::GFX_WINGS_IN]);
 		CHECK(sink.positions[vt_ids::GFX_MACHINE].y == vt_ids::MACHINE_Y_MIDDLE);
+		CHECK(sink.visible[vt_ids::GFX_BOOTS]); // не е вдигната докрай – ботушите се виждат
 
-		// празен бункер, вентилаторът спрял, после ниски обороти (аларма)
+		// датчикът за празен бункер е активен, но алармата още изчаква – графиката не се сменя
 		in.inputs.hopperEmpty = true;
 		in.inputs.fanRpm = 0.0f;
 		screen.refresh(in, sink);
-		CHECK(sink.fills[vt_ids::FILL_HOPPER] == ui::COLOUR_RED);
+		CHECK(sink.fills[vt_ids::FILL_HOPPER] == vt_ids::COLOUR_HOPPER);
+		CHECK(!sink.visible[vt_ids::GFX_HOPPER_EMPTY]);
 		CHECK(sink.fills[vt_ids::FILL_FAN] == ui::COLOUR_SILVER);
-		in.status.activeAlarms = seeder::alarm_bit(seeder::Alarm::FanLow);
+
+		// алармата за празен бункер: тъмен бункер, червен дебел контур, надпис „ПРАЗЕН“
+		in.status.activeAlarms = seeder::alarm_bit(seeder::Alarm::HopperEmpty);
+		screen.refresh(in, sink);
+		CHECK(sink.fills[vt_ids::FILL_HOPPER] == ui::COLOUR_BLACK);
+		CHECK(sink.lines[vt_ids::LINE_HOPPER] == ((ui::COLOUR_RED << 8) | 3));
+		CHECK(sink.visible[vt_ids::GFX_HOPPER_EMPTY]);
+		CHECK(sink.strings[vt_ids::STR_HOPPER] == texts::to_vt(texts::Lang::Bg, "ПРАЗЕН!", vt_ids::STR_HOPPER_LEN));
+
+		in.status.activeAlarms |= seeder::alarm_bit(seeder::Alarm::FanLow);
 		screen.refresh(in, sink);
 		CHECK(sink.fills[vt_ids::FILL_FAN] == ui::COLOUR_RED);
 

@@ -32,6 +32,7 @@ namespace ui
 		virtual bool change_background(std::uint16_t objectId, std::uint8_t colour) = 0;
 		virtual bool change_active_mask(std::uint16_t maskId) = 0;
 		virtual bool change_fill_colour(std::uint16_t fillAttributesId, std::uint8_t colour) = 0;
+		virtual bool change_line(std::uint16_t lineAttributesId, std::uint8_t colour, std::uint8_t width) = 0;
 		virtual bool set_visible(std::uint16_t objectId, bool visible) = 0;
 		virtual bool move_child(std::uint16_t objectId, std::uint16_t parentId, std::int16_t x, std::int16_t y) = 0;
 	};
@@ -89,6 +90,7 @@ namespace ui
 		void put_background(Sink &sink, std::uint16_t id, std::uint8_t colour);
 		void set_mask(Sink &sink, std::uint16_t mask);
 		void put_fill(Sink &sink, std::uint16_t id, std::uint8_t colour);
+		void put_line(Sink &sink, std::uint16_t id, std::uint8_t colour, std::uint8_t width);
 		void put_visible(Sink &sink, std::uint16_t id, bool visible);
 		void put_position(Sink &sink, std::uint16_t id, std::uint16_t parent, std::int16_t x, std::int16_t y);
 		void refresh_graphics(const ScreenInput &in, Sink &sink, const std::uint8_t sectionColours[2]);
@@ -100,6 +102,7 @@ namespace ui
 		std::map<std::uint16_t, std::uint32_t> sentNumbers;
 		std::map<std::uint16_t, std::uint8_t> sentColours;
 		std::map<std::uint16_t, std::uint8_t> sentFills;
+		std::map<std::uint16_t, std::uint16_t> sentLines; ///< (colour << 8) | width
 		std::map<std::uint16_t, bool> sentVisible;
 		std::map<std::uint16_t, std::int32_t> sentPositions; ///< (x << 16) | y
 		std::string message;

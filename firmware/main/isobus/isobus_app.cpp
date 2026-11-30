@@ -105,6 +105,10 @@ namespace isobus_app
 				                                        colour,
 				                                        isobus::NULL_OBJECT_ID);
 			}
+			bool change_line(std::uint16_t lineAttributesId, std::uint8_t colour, std::uint8_t width) override
+			{
+				return vt_connected() && vtClient->send_change_line_attributes(lineAttributesId, colour, width, 0xFFFF);
+			}
 			bool set_visible(std::uint16_t objectId, bool visible) override
 			{
 				return vt_connected() &&

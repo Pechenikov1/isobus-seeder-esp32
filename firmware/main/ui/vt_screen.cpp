@@ -32,6 +32,7 @@ namespace ui
 		sentNumbers.clear();
 		sentColours.clear();
 		sentFills.clear();
+		sentLines.clear();
 		sentVisible.clear();
 		sentPositions.clear();
 		activeMask = 0;
@@ -84,6 +85,16 @@ namespace ui
 		}
 	}
 
+	void VtScreen::put_line(Sink &sink, std::uint16_t id, std::uint8_t colour, std::uint8_t width)
+	{
+		const std::uint16_t packed = static_cast<std::uint16_t>((colour << 8) | width);
+		auto it = sentLines.find(id);
+		if (((it == sentLines.end()) || (it->second != packed)) && sink.change_line(id, colour, width))
+		{
+			sentLines[id] = packed;
+		}
+	}
+
 	void VtScreen::put_visible(Sink &sink, std::uint16_t id, bool visible)
 	{
 		auto it = sentVisible.find(id);
@@ -109,8 +120,12 @@ namespace ui
 		put_fill(sink, vt_ids::FILL_METER1, sectionColours[0]);
 		put_fill(sink, vt_ids::FILL_METER2, sectionColours[1]);
 
-		// Бункер: син, при празен – червен
-		put_fill(sink, vt_ids::FILL_HOPPER, in.inputs.hopperEmpty ? static_cast<std::uint8_t>(COLOUR_RED) : static_cast<std::uint8_t>(vt_ids::COLOUR_HOPPER));
+		// Бункер: син (семе); празен – тъмен отвътре, червен контур и надпис „ПРАЗЕН“.
+		// Следва алармата (след „Закъсн. бункер“), за да не примигва, когато семето подскача пред датчика.
+		const bool hopperEmpty = (0 != (in.status.activeAlarms & seeder::alarm_bit(Alarm::HopperEmpty)));
+		put_fill(sink, vt_ids::FILL_HOPPER, hopperEmpty ? static_cast<std::uint8_t>(COLOUR_BLACK) : static_cast<std::uint8_t>(vt_ids::COLOUR_HOPPER));
+		put_line(sink, vt_ids::LINE_HOPPER, hopperEmpty ? static_cast<std::uint8_t>(COLOUR_RED) : static_cast<std::uint8_t>(COLOUR_WHITE), hopperEmpty ? 3 : 1);
+		put_visible(sink, vt_ids::GFX_HOPPER_EMPTY, hopperEmpty);
 
 		// Перка: зелена при обороти, сива спряна, червена при ниски обороти
 		const bool fanLow = (0 != (in.status.activeAlarms & seeder::alarm_bit(Alarm::FanLow)));
@@ -134,6 +149,13 @@ namespace ui
 			}
 		}
 		put_visible(sink, wings, true);
+
+		// Ботушите изчезват, когато сеялката е вдигната (все едно са вдигнати назад)
+		const bool raised = in.inputs.raised && !in.inputs.lowered;
+		for (std::uint16_t id : { vt_ids::GFX_BOOTS, vt_ids::GFX_BOOTS_WINGS_OUT, vt_ids::GFX_BOOTS_WINGS_IN })
+		{
+			put_visible(sink, id, !raised);
+		}
 
 		// Машината: долу ботушите опират в земята, горе – 20 px по-високо, между тях – по средата
 		std::int16_t y = static_cast<std::int16_t>(vt_ids::MACHINE_Y_MIDDLE);
@@ -282,8 +304,9 @@ namespace ui
 		const bool fanLow = (0 != (st.activeAlarms & seeder::alarm_bit(Alarm::FanLow)));
 		put_background(sink, vt_ids::NUM_FAN_RPM, fanLow ? COLOUR_RED : COLOUR_BLACK);
 
-		put_string(sink, vt_ids::STR_HOPPER, texts::get(L, in.inputs.hopperEmpty ? Id::HopperEmpty : Id::Ok), vt_ids::STR_HOPPER_LEN);
-		put_background(sink, vt_ids::STR_HOPPER, in.inputs.hopperEmpty ? COLOUR_RED : COLOUR_BLACK);
+		const bool hopperAlarm = (0 != (st.activeAlarms & seeder::alarm_bit(Alarm::HopperEmpty)));
+		put_string(sink, vt_ids::STR_HOPPER, texts::get(L, hopperAlarm ? Id::HopperEmpty : Id::Ok), vt_ids::STR_HOPPER_LEN);
+		put_background(sink, vt_ids::STR_HOPPER, hopperAlarm ? COLOUR_RED : COLOUR_BLACK);
 
 		Id boots = Id::Ok;
 		if (in.inputs.blockedLeft && in.inputs.blockedRight)

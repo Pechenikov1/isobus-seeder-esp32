@@ -82,11 +82,16 @@ namespace vt_ids
 	constexpr std::uint16_t FILL_FRAME = 9006;
 	constexpr std::uint16_t FILL_SOIL = 9007;
 	constexpr std::uint16_t LINE_WHITE = 9101;
+	constexpr std::uint16_t LINE_HOPPER = 9102;
 	constexpr std::uint16_t GFX_MACHINE = 9201;
 	constexpr std::uint16_t GFX_WINGS_OUT = 9202;
 	constexpr std::uint16_t GFX_WINGS_MID = 9203;
 	constexpr std::uint16_t GFX_WINGS_IN = 9204;
 	constexpr std::uint16_t GFX_FAN = 9205;
+	constexpr std::uint16_t GFX_HOPPER_EMPTY = 9206;
+	constexpr std::uint16_t GFX_BOOTS = 9207;
+	constexpr std::uint16_t GFX_BOOTS_WINGS_OUT = 9208;
+	constexpr std::uint16_t GFX_BOOTS_WINGS_IN = 9209;
 
 	constexpr std::uint16_t STR_MODE_LEN = 7;
 	constexpr std::uint16_t STR_TC_LEN = 16;
@@ -102,9 +107,9 @@ namespace vt_ids
 	constexpr std::uint16_t STR_ALARM_MORE_LEN = 26;
 
 	constexpr std::uint16_t MACHINE_X = 20;
-	constexpr std::uint16_t MACHINE_Y_LOWERED = 78;
-	constexpr std::uint16_t MACHINE_Y_MIDDLE = 68;
-	constexpr std::uint16_t MACHINE_Y_RAISED = 58;
+	constexpr std::uint16_t MACHINE_Y_LOWERED = 84;
+	constexpr std::uint16_t MACHINE_Y_MIDDLE = 74;
+	constexpr std::uint16_t MACHINE_Y_RAISED = 64;
 	constexpr std::uint16_t COLOUR_HOPPER = 68;
 
 	struct SettingField

@@ -113,18 +113,24 @@ FILL_STEEL = oid("FILL_STEEL", 9005)
 FILL_FRAME = oid("FILL_FRAME", 9006)
 FILL_SOIL = oid("FILL_SOIL", 9007)
 LINE_WHITE = oid("LINE_WHITE", 9101)
+LINE_HOPPER = oid("LINE_HOPPER", 9102)
 GFX_MACHINE = oid("GFX_MACHINE", 9201)
 GFX_WINGS_OUT = oid("GFX_WINGS_OUT", 9202)
 GFX_WINGS_MID = oid("GFX_WINGS_MID", 9203)
 GFX_WINGS_IN = oid("GFX_WINGS_IN", 9204)
 GFX_FAN = oid("GFX_FAN", 9205)
+GFX_HOPPER_EMPTY = oid("GFX_HOPPER_EMPTY", 9206)
+GFX_BOOTS = oid("GFX_BOOTS", 9207)
+GFX_BOOTS_WINGS_OUT = oid("GFX_BOOTS_WINGS_OUT", 9208)
+GFX_BOOTS_WINGS_IN = oid("GFX_BOOTS_WINGS_IN", 9209)
+BOOT_LENGTH = 30
 
 # Положение на машината на екрана (спусната – ботушите опират в земята, вдигната – 20 px по-горе)
 GFX_CONSTANTS = {
     "MACHINE_X": 20,
-    "MACHINE_Y_LOWERED": 78,
-    "MACHINE_Y_MIDDLE": 68,
-    "MACHINE_Y_RAISED": 58,
+    "MACHINE_Y_LOWERED": 84,
+    "MACHINE_Y_MIDDLE": 74,
+    "MACHINE_Y_RAISED": 64,
     "COLOUR_HOPPER": HOPPER_BLUE,
 }
 
@@ -195,6 +201,7 @@ TEXT = {
         "settings_title": "НАСТРОЙКИ",
         "alarm_title": "АЛАРМА",
         "alarm_hint": "Натиснете ПОТВЪРДИ",
+        "hopper_empty": "ПРАЗЕН",
         "keys": {
             "KEY_LIFT": ["ВДИГНИ"], "KEY_LOWER": ["СПУСНИ"], "KEY_STOP": ["СТОП"],
             "KEY_MODE": ["АВТО/", "РЪЧЕН"], "KEY_SECTION1": ["СЕКЦИЯ", "ЛЯВА"],
@@ -217,6 +224,7 @@ TEXT = {
         "settings_title": "SETTINGS",
         "alarm_title": "ALARM",
         "alarm_hint": "Press ACK",
+        "hopper_empty": "EMPTY",
         "keys": {
             "KEY_LIFT": ["LIFT"], "KEY_LOWER": ["LOWER"], "KEY_STOP": ["STOP"],
             "KEY_MODE": ["AUTO/", "MANUAL"], "KEY_SECTION1": ["SECTION", "LEFT"],
@@ -388,9 +396,10 @@ class Pool:
         return b"".join(self.objects[i] for i in order)
 
 
-def build_graphics(p):
+def build_graphics(p, empty_text):
     """Стилизирана сеялка отзад: син бункер, два апарата, рама с ботуши, крила (3 положения) и вентилатор."""
     p.line_attributes(LINE_WHITE, WHITE)
+    p.line_attributes(LINE_HOPPER, WHITE)  # при празен бункер: червен и по-дебел
     p.fill_attributes(FILL_HOPPER, HOPPER_BLUE)
     p.fill_attributes(FILL_METER1, SILVER)
     p.fill_attributes(FILL_METER2, SILVER)
@@ -400,18 +409,21 @@ def build_graphics(p):
     p.fill_attributes(FILL_SOIL, SOIL_BROWN)
 
     def boot():
-        return p.rect(6, 36, FILL_STEEL)
+        return p.rect(6, BOOT_LENGTH, FILL_STEEL)
+
+    # Ботушите са в отделни контейнери – скриват се, когато сеялката е вдигната
+    p.container(GFX_BOOTS_WINGS_OUT, 440, BOOT_LENGTH, [(boot(), x, 0) for x in (22, 57, 92, 342, 377, 412)])
+    p.container(GFX_BOOTS_WINGS_IN, 440, 112,
+                [(p.rect(BOOT_LENGTH - 6, 6, FILL_STEEL), x, y) for y in (10, 45, 80) for x in (86, 330)])
+    p.container(GFX_BOOTS, 181, BOOT_LENGTH, [(boot(), i * 35, 0) for i in range(6)])
 
     # Крила – всяко положение е отделен контейнер; показва се само едното
-    out_kids = [(p.rect(112, 10, FILL_STEEL, LINE_WHITE), 8, 104), (p.rect(112, 10, FILL_STEEL, LINE_WHITE), 320, 104)]
-    for x in (22, 57, 92, 342, 377, 412):
-        out_kids.append((boot(), x, 114))
+    out_kids = [(p.rect(112, 10, FILL_STEEL, LINE_WHITE), 8, 104), (p.rect(112, 10, FILL_STEEL, LINE_WHITE), 320, 104),
+                (GFX_BOOTS_WINGS_OUT, 0, 114)]
     p.container(GFX_WINGS_OUT, 440, 150, out_kids)
 
-    in_kids = [(p.rect(10, 112, FILL_STEEL, LINE_WHITE), 110, 0), (p.rect(10, 112, FILL_STEEL, LINE_WHITE), 320, 0)]
-    for y in (10, 45, 80):
-        in_kids.append((p.rect(30, 6, FILL_STEEL), 80, y))
-        in_kids.append((p.rect(30, 6, FILL_STEEL), 330, y))
+    in_kids = [(p.rect(10, 112, FILL_STEEL, LINE_WHITE), 110, 0), (p.rect(10, 112, FILL_STEEL, LINE_WHITE), 320, 0),
+               (GFX_BOOTS_WINGS_IN, 0, 0)]
     p.container(GFX_WINGS_IN, 440, 150, in_kids, hidden=True)
 
     left = [(124, 105), (116, 113), (37, 34), (45, 26)]
@@ -422,18 +434,24 @@ def build_graphics(p):
         mid_kids.append((pid, x0, y0))
     p.container(GFX_WINGS_MID, 440, 150, mid_kids, hidden=True)
 
+    # Надпис „ПРАЗЕН“ в бункера – показва се при празен бункер
+    p.container(GFX_HOPPER_EMPTY, 120, 24,
+                [(p.string(p.new_id(), 120, 24, BLACK, FONT_TITLE, empty_text, transparent=True, justification=1), 0, 0)], hidden=True)
+
     # Машината: бункер, апарати, рама, ботуши, крила
-    hopper, hx, hy = p.polygon([(160, 8), (279, 8), (249, 79), (190, 79)], FILL_HOPPER, LINE_WHITE)
+    hopper, hx, hy = p.polygon([(160, 8), (279, 8), (249, 79), (190, 79)], FILL_HOPPER, LINE_HOPPER)
     machine = [
         (p.rect(128, 6, FILL_FRAME, LINE_WHITE), 156, 2),  # капак
         (hopper, hx, hy),
+        (GFX_HOPPER_EMPTY, 160, 24),
         (p.rect(26, 18, FILL_METER1, LINE_WHITE), 181, 82),  # апарат ляв
         (p.rect(26, 18, FILL_METER2, LINE_WHITE), 233, 82),  # апарат десен
         (p.rect(200, 10, FILL_FRAME, LINE_WHITE), 120, 104),  # рама
+        (GFX_BOOTS, 132, 114),
+        (GFX_WINGS_OUT, 0, 0),
+        (GFX_WINGS_MID, 0, 0),
+        (GFX_WINGS_IN, 0, 0),
     ]
-    for i in range(6):
-        machine.append((boot(), 132 + i * 35, 114))
-    machine += [(GFX_WINGS_OUT, 0, 0), (GFX_WINGS_MID, 0, 0), (GFX_WINGS_IN, 0, 0)]
     p.container(GFX_MACHINE, 440, 150, machine)
 
     # Вентилатор – перка с три лопатки (48 x 48)
@@ -482,7 +500,7 @@ def build(lang, params):
     p.soft_key_mask(SKM_ALARM, BLACK, [IDS["KEY_ACK"]])
 
     # --- основен екран: горе графика (изглед отзад), отдолу редове с текст
-    build_graphics(p)
+    build_graphics(p, t["hopper_empty"])
     kids = []
     kids.append((p.label(t["title"], FONT_TITLE), 8, 6))
     kids.append((p.string(IDS["STR_MODE"], 7 * 16 + 8, 28, YELLOW, FONT_BIG_BLACK, "", DYN_LEN["STR_MODE"], justification=1), MASK_PX - 7 * 16 - 16, 4))
