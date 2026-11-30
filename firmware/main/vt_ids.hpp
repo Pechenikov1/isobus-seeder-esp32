@@ -15,6 +15,7 @@ namespace vt_ids
 	constexpr std::uint16_t MASK_MAIN = 1000;
 	constexpr std::uint16_t MASK_SETTINGS = 1100;
 	constexpr std::uint16_t MASK_ALARM = 1200;
+	constexpr std::uint16_t MASK_ALARM_HIGH = 1210;
 	constexpr std::uint16_t SKM_MAIN = 2000;
 	constexpr std::uint16_t KEY_LIFT = 2001;
 	constexpr std::uint16_t KEY_LOWER = 2002;

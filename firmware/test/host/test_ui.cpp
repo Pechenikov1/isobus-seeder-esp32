@@ -274,6 +274,46 @@ namespace
 		CHECK(sink.mask == vt_ids::MASK_MAIN);
 	}
 
+	void test_alarm_levels()
+	{
+		std::printf("alarm levels\n");
+		ui::VtScreen screen(texts::Lang::Bg);
+		FakeSink sink;
+		screen.on_connected();
+		auto in = base_input();
+		// само предупреждение – екран „ВНИМАНИЕ“
+		in.status.activeAlarms = seeder::alarm_bit(seeder::Alarm::FanLow);
+		in.status.unackedAlarms = in.status.activeAlarms;
+		screen.refresh(in, sink);
+		CHECK(sink.mask == vt_ids::MASK_ALARM);
+		// идва сериозна аларма – „АЛАРМА“, и тя се изписва първа
+		in.status.activeAlarms |= seeder::alarm_bit(seeder::Alarm::BlockedRight);
+		in.status.unackedAlarms = in.status.activeAlarms;
+		screen.refresh(in, sink);
+		CHECK(sink.mask == vt_ids::MASK_ALARM_HIGH);
+		CHECK(sink.strings[vt_ids::STR_ALARM_TEXT] == texts::to_vt(texts::Lang::Bg, "Задръстен ботуш ДЯСНО", vt_ids::STR_ALARM_TEXT_LEN));
+		CHECK(sink.strings[vt_ids::STR_ALARM_MORE] == texts::to_vt(texts::Lang::Bg, "+ още аларми", vt_ids::STR_ALARM_MORE_LEN));
+		// сериозната е потвърдена, предупреждението още не – обратно на „ВНИМАНИЕ“
+		in.status.unackedAlarms = seeder::alarm_bit(seeder::Alarm::FanLow);
+		screen.refresh(in, sink);
+		CHECK(sink.mask == vt_ids::MASK_ALARM);
+		CHECK(sink.strings[vt_ids::STR_ALARM_TEXT] == texts::to_vt(texts::Lang::Bg, "Ниски обороти вентилатор", vt_ids::STR_ALARM_TEXT_LEN));
+		// всички са сериозни: таймаути и датчици
+		for (auto a : { seeder::Alarm::LiftTimeout, seeder::Alarm::LowerTimeout, seeder::Alarm::WingsInTimeout, seeder::Alarm::WingsOutTimeout,
+		                seeder::Alarm::BlockedLeft, seeder::Alarm::LiftSensorsConflict, seeder::Alarm::WingSensorsConflict })
+		{
+			in.status.unackedAlarms = seeder::alarm_bit(a);
+			screen.refresh(in, sink);
+			CHECK(sink.mask == vt_ids::MASK_ALARM_HIGH);
+		}
+		in.status.unackedAlarms = seeder::alarm_bit(seeder::Alarm::HopperEmpty);
+		screen.refresh(in, sink);
+		CHECK(sink.mask == vt_ids::MASK_ALARM);
+		in.status.unackedAlarms = 0;
+		screen.refresh(in, sink);
+		CHECK(sink.mask == vt_ids::MASK_MAIN);
+	}
+
 	void test_numeric_input()
 	{
 		std::printf("numeric input\n");
@@ -404,6 +444,7 @@ int main()
 	test_refresh_and_cache();
 	test_offline_retry();
 	test_keys_and_masks();
+	test_alarm_levels();
 	test_numeric_input();
 	test_graphics();
 	test_reject_message();
