@@ -30,7 +30,7 @@ int main()
 	std::printf("ddop build / serialize / parse\n");
 	isobus::DeviceDescriptorObjectPool ddop;
 	const std::uint64_t name = 0xA00C810000000001ULL;
-	CHECK(tc_link::build_ddop(ddop, name, 6000, -1500, 5000, 300, true, "0.5.0", "AABBCCDDEEFF"));
+	CHECK(tc_link::build_ddop(ddop, name, 6000, -1500, 5000, 300, true, "0.4.7", "AABBCCDDEEFF"));
 	std::vector<std::uint8_t> binary;
 	CHECK(ddop.generate_binary_object_pool(binary));
 	std::printf("  DDOP: %u objects, %zu bytes\n", static_cast<unsigned>(ddop.size()), binary.size());
