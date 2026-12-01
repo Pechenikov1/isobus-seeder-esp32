@@ -1,5 +1,6 @@
 idf_component_register(
   SRCS "main.cpp"
+       "bench.cpp"
        "io.cpp"
        "settings.cpp"
        "app_events.cpp"

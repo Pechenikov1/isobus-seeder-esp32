@@ -21,4 +21,7 @@ namespace isobus_app
 
 	/// Проверява за „bus-off“ и възстановява CAN контролера (вика се ~1 път в секунда).
 	void check_can_bus();
+
+	/// Записва в лога състоянието на CAN шината и кои адреси се чуват (за диагностика).
+	void log_bus_diagnostics();
 } // namespace isobus_app

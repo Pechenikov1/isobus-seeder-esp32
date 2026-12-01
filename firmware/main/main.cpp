@@ -2,6 +2,7 @@
 // Управляващата задача работи на 20 ms: входове -> логика -> изходи -> TC/VT/DM1.
 
 #include "app_events.hpp"
+#include "bench.hpp"
 #include "io.hpp"
 #include "isobus/isobus_app.hpp"
 #include "isobus/speed_source.hpp"
@@ -57,6 +58,7 @@ namespace
 		seeder::SeqState lastSeq = seeder::SeqState::Idle;
 		seeder::Pause lastPause = seeder::Pause::None;
 		bool lastLateLowering = false;
+		seeder::Outputs lastOutputs{};
 		TickType_t wake = xTaskGetTickCount();
 
 		// Записва нова стойност на параметър (от менюто или от бутон) и я подава на логиката
@@ -80,7 +82,8 @@ namespace
 			inputs.speedValid = speedNow.valid;
 			inputs.reverse = speedNow.reverse;
 			inputs.speedSource = speedNow.source;
-			const seeder::TcInput tcInput = isobus_app::tc().input();
+			seeder::TcInput tcInput = isobus_app::tc().input();
+			bench::apply(now, inputs, tcInput, logic.outputs()); // стенд-режим (само ако е включен от серийния порт)
 			const bool joystickDirect = (1 == params.get(seeder::ParamId::JoystickMode)); // 0 = AUX-N, 1 = пряк
 			int commands = 0;
 
@@ -94,6 +97,14 @@ namespace
 					logic.command(seeder::Command::ToggleMode);
 					commands++;
 				}
+			}
+
+			// Стенд-режим: команди от серийния порт
+			const seeder::Command benchCommand = bench::poll();
+			if (seeder::Command::None != benchCommand)
+			{
+				logic.command(benchCommand);
+				commands++;
 			}
 
 			// Събития от терминала
@@ -181,6 +192,18 @@ namespace
 			const seeder::Outputs &outputs = logic.outputs();
 			const seeder::Status &status = logic.status();
 			io::write_outputs(outputs);
+			if (!(outputs == lastOutputs))
+			{
+				ESP_LOGI(TAG,
+				         "Изходи: съединители=%d%d вдигане=%d спускане=%d крила=%d%d",
+				         outputs.clutch[0] ? 1 : 0,
+				         outputs.clutch[1] ? 1 : 0,
+				         outputs.lift ? 1 : 0,
+				         outputs.lower ? 1 : 0,
+				         outputs.wingsIn ? 1 : 0,
+				         outputs.wingsOut ? 1 : 0);
+				lastOutputs = outputs;
+			}
 
 			isobus_app::tc().publish(outputs, status.mode);
 			isobus_app::diagnostics().set_alarms(status.activeAlarms, (seeder::Mode::Auto == status.mode) && status.stoppedLong);
@@ -238,7 +261,7 @@ namespace
 			}
 
 			// Кратък статус в лога (за стенд/поле): връзки, скорост, режим, цикъл, разстояния
-			if ((now - lastStatusLogMs) >= STATUS_LOG_MS)
+			if ((now - lastStatusLogMs) >= (bench::active() ? 1000u : STATUS_LOG_MS))
 			{
 				lastStatusLogMs = now;
 				ESP_LOGI(TAG,
@@ -255,6 +278,7 @@ namespace
 				         seeder::seq_state_name(status.seq),
 				         static_cast<long>(status.liftInCm),
 				         static_cast<long>(status.lowerInCm));
+				isobus_app::log_bus_diagnostics();
 			}
 
 			io::update_led(now, 0 != status.activeAlarms);
@@ -279,6 +303,7 @@ extern "C" void app_main()
 	params = settings::load();
 	language = (0 == params.get(seeder::ParamId::Language)) ? texts::Lang::Bg : texts::Lang::En;
 	app_events::init();
+	bench::init();
 
 	const char *version = esp_app_get_description()->version;
 	ESP_LOGI(TAG, "Сеялка ISOBUS, версия %s", version);

@@ -21,6 +21,7 @@
 #include "esp_mac.h"
 #include "joystick_protocol.hpp"
 
+#include <atomic>
 #include <cstdio>
 #include <cstring>
 #include <memory>
@@ -54,6 +55,10 @@ namespace isobus_app
 		tc_link::TcLink tcLink;
 		dm1::Dm1 dm1Instance;
 		char serialNumber[16] = "0";
+
+		// Диагностика на шината: кадри по адрес на изпращача (за лога)
+		std::atomic<std::uint16_t> framesBySource[256];
+		std::atomic<std::uint32_t> framesTotal{ 0 };
 
 		class EspLogger : public isobus::CANStackLogger
 		{
@@ -246,7 +251,14 @@ namespace isobus_app
 		canDriver = std::make_shared<isobus::TWAIPlugin>(&twaiGeneral, &twaiTiming, &twaiFilter);
 		isobus::CANHardwareInterface::set_number_of_can_channels(1);
 		isobus::CANHardwareInterface::assign_can_channel_frame_handler(0, canDriver);
-		isobus::CANHardwareInterface::get_can_frame_received_event_dispatcher().add_listener([](const isobus::CANMessageFrame &) { io::note_can_activity(); });
+		isobus::CANHardwareInterface::get_can_frame_received_event_dispatcher().add_listener([](const isobus::CANMessageFrame &frame) {
+			io::note_can_activity();
+			framesTotal.fetch_add(1, std::memory_order_relaxed);
+			if (frame.isExtendedFrame)
+			{
+				framesBySource[frame.identifier & 0xFF].fetch_add(1, std::memory_order_relaxed);
+			}
+		});
 		isobus::CANHardwareInterface::get_can_frame_transmitted_event_dispatcher().add_listener([](const isobus::CANMessageFrame &) { io::note_can_activity(); });
 		if (!isobus::CANHardwareInterface::start() || !canDriver->get_is_valid())
 		{
@@ -332,6 +344,34 @@ namespace isobus_app
 	dm1::Dm1 &diagnostics()
 	{
 		return dm1Instance;
+	}
+
+	void log_bus_diagnostics()
+	{
+		twai_status_info_t status = {};
+		twai_get_status_info(&status);
+		static const char *const STATES[] = { "STOPPED", "RUNNING", "BUS_OFF", "RECOVERING" };
+		char sources[200] = "";
+		std::size_t used = 0;
+		for (int sa = 0; sa < 256; sa++)
+		{
+			const std::uint16_t n = framesBySource[sa].exchange(0, std::memory_order_relaxed);
+			if ((0 != n) && (used < sizeof(sources) - 16))
+			{
+				used += std::snprintf(sources + used, sizeof(sources) - used, " %02X:%u", sa, static_cast<unsigned>(n));
+			}
+		}
+		const unsigned myAddress = (nullptr != internalCf) ? internalCf->get_address() : 0xFE;
+		ESP_LOGI(TAG,
+		         "Шина: %s, моят адрес %02X, TEC=%lu REC=%lu, загубени RX=%lu, грешки шина=%lu, приети %lu кадъра, по адрес [адрес:брой]:%s",
+		         STATES[status.state & 3],
+		         myAddress,
+		         static_cast<unsigned long>(status.tx_error_counter),
+		         static_cast<unsigned long>(status.rx_error_counter),
+		         static_cast<unsigned long>(status.rx_missed_count + status.rx_overrun_count),
+		         static_cast<unsigned long>(status.bus_error_count),
+		         static_cast<unsigned long>(framesTotal.exchange(0, std::memory_order_relaxed)),
+		         (0 != used) ? sources : " няма");
 	}
 
 	void check_can_bus()
