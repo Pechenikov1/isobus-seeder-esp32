@@ -52,6 +52,16 @@ namespace texts
 		MoreAlarms,
 		AppliesAfterRestart, ///< промяна, която важи след рестарт (език, ширина, отместване)
 		AuxAssignmentFailed, ///< терминалът отказа запазеното задаване на AUX-N бутоните
+		SeqLiftIn, ///< „ВДИГАНЕ СЛЕД“ + разстояние
+		SeqLowerIn, ///< „СПУСКАНЕ СЛЕД“ + разстояние
+		SeqPausedStopped,
+		SeqNoSpeed,
+		SeqSectionsOnly, ///< автохидравликата е изключена – TC управлява само секциите
+		Metre, ///< мерна единица след разстоянието
+		KmH,
+		SpeedNone,
+		StoppedLong, ///< тракторът е спрян, а автоматиката чака (38)
+		LateLowering, ///< TC включи твърде късно – сеялката не успя да слезе навреме (38)
 		Count
 	};
 

@@ -4,6 +4,7 @@
 #include "app_events.hpp"
 #include "io.hpp"
 #include "isobus/isobus_app.hpp"
+#include "isobus/speed_source.hpp"
 #include "logic/seeder_logic.hpp"
 #include "settings.hpp"
 #include "ui/aux_functions.hpp"
@@ -36,7 +37,9 @@ namespace
 
 	bool needs_restart(seeder::ParamId id)
 	{
-		return (seeder::ParamId::Language == id) || (seeder::ParamId::WidthMm == id) || (seeder::ParamId::OffsetXMm == id);
+		// Език (пулът), ширина/отместване и изпреварване на TC (описанието на машината към TC – DDOP)
+		return (seeder::ParamId::Language == id) || (seeder::ParamId::WidthMm == id) || (seeder::ParamId::OffsetXMm == id) ||
+		  (seeder::ParamId::TcLeadMs == id) || (seeder::ParamId::TcOffMs == id);
 	}
 
 	void control_task(void *)
@@ -49,12 +52,32 @@ namespace
 		bool vtWasConnected = false;
 		std::uint32_t lastVtRefreshMs = 0;
 		std::uint32_t lastCanCheckMs = 0;
+		seeder::SeqState lastSeq = seeder::SeqState::Idle;
+		seeder::Pause lastPause = seeder::Pause::None;
+		bool lastLateLowering = false;
 		TickType_t wake = xTaskGetTickCount();
+
+		// Записва нова стойност на параметър (от менюто или от бутон) и я подава на логиката
+		auto apply_param = [&](seeder::ParamId id, std::int32_t value, std::uint32_t now) {
+			const std::int32_t stored = params.set(id, value);
+			settings::save(id, stored);
+			logic.set_params(params);
+			if (needs_restart(id))
+			{
+				screen.show_message(texts::get(language, texts::Id::AppliesAfterRestart), now);
+			}
+			ESP_LOGI(TAG, "Параметър %s = %ld", seeder::PARAM_DEFS[static_cast<std::size_t>(id)].nvsKey, static_cast<long>(stored));
+		};
 
 		while (true)
 		{
 			const std::uint32_t now = now_ms();
-			const seeder::Inputs inputs = io::read_inputs(now, params.get(seeder::ParamId::FanPulsesPerRev));
+			seeder::Inputs inputs = io::read_inputs(now, params.get(seeder::ParamId::FanPulsesPerRev));
+			const speed::Result speedNow = speed_source::read(now, params.get(seeder::ParamId::SpeedSource));
+			inputs.speedKmh = speedNow.kmh;
+			inputs.speedValid = speedNow.valid;
+			inputs.reverse = speedNow.reverse;
+			inputs.speedSource = speedNow.source;
 			const seeder::TcInput tcInput = isobus_app::tc().input();
 			const bool joystickDirect = (1 == params.get(seeder::ParamId::JoystickMode)); // 0 = AUX-N, 1 = пряк
 			int commands = 0;
@@ -78,7 +101,12 @@ namespace
 				if (app_events::Type::SoftKey == event.type)
 				{
 					const seeder::Command cmd = screen.on_soft_key(event.objectId, vt);
-					if (seeder::Command::None != cmd)
+					if (seeder::Command::ToggleAutoHydraulics == cmd)
+					{
+						// Бутонът „АВТО ХИДРАВЛИКА“ сменя настройката (запазва се и след рестарт)
+						apply_param(seeder::ParamId::AutoHydraulics, (0 != params.get(seeder::ParamId::AutoHydraulics)) ? 0 : 1, now);
+					}
+					else if (seeder::Command::None != cmd)
 					{
 						logic.command(cmd);
 						commands++;
@@ -114,14 +142,7 @@ namespace
 					const ui::ParamChange change = screen.on_numeric_change(event.objectId, event.value);
 					if (change.valid)
 					{
-						const std::int32_t stored = params.set(change.id, change.value);
-						settings::save(change.id, stored);
-						logic.set_params(params);
-						if (needs_restart(change.id))
-						{
-							screen.show_message(texts::get(language, texts::Id::AppliesAfterRestart), now);
-						}
-						ESP_LOGI(TAG, "Параметър %s = %ld", seeder::PARAM_DEFS[static_cast<std::size_t>(change.id)].nvsKey, static_cast<long>(stored));
+						apply_param(change.id, change.value, now);
 					}
 				}
 			}
@@ -160,7 +181,32 @@ namespace
 			io::write_outputs(outputs);
 
 			isobus_app::tc().publish(outputs, status.mode);
-			isobus_app::diagnostics().set_alarms(status.activeAlarms);
+			isobus_app::diagnostics().set_alarms(status.activeAlarms, (seeder::Mode::Auto == status.mode) && status.stoppedLong);
+
+			// Лог на края на нивата (за проверка на стенд и на полето)
+			if (status.seq != lastSeq)
+			{
+				ESP_LOGI(TAG,
+				         "Цикъл: %s -> %s (%.1f km/h)",
+				         seeder::seq_state_name(lastSeq),
+				         seeder::seq_state_name(status.seq),
+				         static_cast<double>(status.speedKmh));
+				lastSeq = status.seq;
+			}
+			if (status.pause != lastPause)
+			{
+				static const char *const PAUSE_NAMES[] = { "няма", "спрян/назад", "няма скорост" };
+				ESP_LOGI(TAG, "Пауза на автоматиката: %s", PAUSE_NAMES[static_cast<int>(status.pause)]);
+				lastPause = status.pause;
+			}
+			if (status.lateLowering != lastLateLowering)
+			{
+				if (status.lateLowering)
+				{
+					ESP_LOGW(TAG, "Закъсняло спускане – увеличете изпреварването на TC (сега %ld ms)", static_cast<long>(params.get(seeder::ParamId::TcLeadMs)));
+				}
+				lastLateLowering = status.lateLowering;
+			}
 
 			const bool vtConnected = isobus_app::vt_connected();
 			if (vtConnected && !vtWasConnected)
@@ -186,6 +232,7 @@ namespace
 			{
 				lastCanCheckMs = now;
 				isobus_app::check_can_bus();
+				speed_source::log_diagnostics(now, speedNow);
 			}
 
 			io::update_led(now, 0 != status.activeAlarms);

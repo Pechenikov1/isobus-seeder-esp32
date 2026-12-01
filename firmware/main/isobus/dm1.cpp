@@ -20,6 +20,7 @@ namespace dm1
 		  { SPN_BASE + 7, FMI::DataValidBelowNormalModeratelySevere, Lamp::AmberWarningLampSolid }, // FanLow
 		  { SPN_BASE + 8, FMI::DataErratic, Lamp::AmberWarningLampSolid }, // LiftSensorsConflict
 		  { SPN_BASE + 9, FMI::DataErratic, Lamp::AmberWarningLampSolid }, // WingSensorsConflict
+		  { SPN_BASE + 10, FMI::AbnormalUpdateRate, Lamp::AmberWarningLampSolid }, // SpeedMissing
 		} };
 	} // namespace
 
@@ -51,9 +52,18 @@ namespace dm1
 		isobus::CANHardwareInterface::get_periodic_update_event_dispatcher().add_listener([raw]() { raw->update(); });
 	}
 
-	void Dm1::set_alarms(std::uint32_t activeAlarms)
+	void Dm1::set_alarms(std::uint32_t activeAlarms, bool stoppedInfo)
 	{
-		if ((nullptr == protocol) || (activeAlarms == lastAlarms))
+		if (nullptr == protocol)
+		{
+			return;
+		}
+		if (stoppedInfo != lastStoppedInfo)
+		{
+			protocol->set_diagnostic_trouble_code_active(isobus::DiagnosticProtocol::DiagnosticTroubleCode(SPN_STOPPED_INFO, FMI::ConditionExists, Lamp::None), stoppedInfo);
+			lastStoppedInfo = stoppedInfo;
+		}
+		if (activeAlarms == lastAlarms)
 		{
 			return;
 		}

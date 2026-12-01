@@ -13,6 +13,8 @@ namespace dm1
 {
 	/// Собствени SPN (обхват за производителя 520192..524287): 520200 + номер на алармата
 	constexpr std::uint32_t SPN_BASE = 520200;
+	/// Информация (без лампа): тракторът е спрян, а автоматиката на края на нивата чака
+	constexpr std::uint32_t SPN_STOPPED_INFO = SPN_BASE + 11;
 
 	struct DtcDef
 	{
@@ -32,10 +34,12 @@ namespace dm1
 		           const char *serialNumber);
 
 		/// Синхронизира активните DTC с маската от аларми (вика се при промяна).
-		void set_alarms(std::uint32_t activeAlarms);
+		/// stoppedInfo – информационен DTC без лампа („тракторът е спрян, автоматиката чака“).
+		void set_alarms(std::uint32_t activeAlarms, bool stoppedInfo = false);
 
 	private:
 		std::unique_ptr<isobus::DiagnosticProtocol> protocol;
 		std::uint32_t lastAlarms = 0;
+		bool lastStoppedInfo = false;
 	};
 } // namespace dm1

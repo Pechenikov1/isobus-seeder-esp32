@@ -18,6 +18,10 @@ add_executable(test_ui test_ui.cpp "${MAIN}/ui/texts.cpp" "${MAIN}/ui/vt_screen.
 target_include_directories(test_ui PRIVATE "${MAIN}")
 add_test(NAME ui COMMAND test_ui)
 
+add_executable(test_speed test_speed.cpp "${MAIN}/logic/speed_select.cpp" "${MAIN}/logic/seeder_logic.cpp")
+target_include_directories(test_speed PRIVATE "${MAIN}/logic")
+add_test(NAME speed COMMAND test_speed)
+
 add_executable(test_aux test_aux.cpp "${MAIN}/ui/aux_functions.cpp")
 target_include_directories(test_aux PRIVATE "${MAIN}")
 add_test(NAME aux COMMAND test_aux)

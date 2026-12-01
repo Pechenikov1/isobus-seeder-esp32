@@ -31,12 +31,15 @@ namespace tc_link
 			OBJ_SECTION_CONTROL_STATE = 12,
 			OBJ_ACTUAL_CONDENSED = 13,
 			OBJ_SETPOINT_CONDENSED = 14,
+			OBJ_TURN_ON_TIME = 15,
+			OBJ_TURN_OFF_TIME = 16,
 			OBJ_SECTION1 = 20, ///< 20, 21
 			OBJ_SECTION1_X = 22, ///< 22, 23
 			OBJ_SECTION1_Y = 24, ///< 24, 25
 			OBJ_SECTION1_WIDTH = 26, ///< 26, 27
 			OBJ_PRESENTATION_MM = 100,
 			OBJ_PRESENTATION_M = 101,
+			OBJ_PRESENTATION_MS = 102,
 		};
 
 		constexpr std::uint8_t PROP_DEFAULT_SET = static_cast<std::uint8_t>(PD::PropertiesBit::MemberOfDefaultSet);
@@ -53,7 +56,7 @@ namespace tc_link
 		}
 
 		/// Кратък отпечатък (7 знака) – TC презарежда DDOP само ако той се промени
-		std::string structure_label(std::int32_t widthMm, std::int32_t offsetXMm, const char *softwareVersion)
+		std::string structure_label(std::int32_t widthMm, std::int32_t offsetXMm, std::int32_t turnOnMs, std::int32_t turnOffMs, const char *softwareVersion)
 		{
 			std::uint32_t h = 2166136261u;
 			auto mix = [&h](std::uint32_t v) {
@@ -65,6 +68,8 @@ namespace tc_link
 			};
 			mix(static_cast<std::uint32_t>(widthMm));
 			mix(static_cast<std::uint32_t>(offsetXMm));
+			mix(static_cast<std::uint32_t>(turnOnMs));
+			mix(static_cast<std::uint32_t>(turnOffMs));
 			for (const char *p = softwareVersion; (nullptr != p) && (0 != *p); p++)
 			{
 				mix(static_cast<unsigned char>(*p));
@@ -103,6 +108,8 @@ namespace tc_link
 	                std::uint64_t clientName,
 	                std::int32_t widthMm,
 	                std::int32_t offsetXMm,
+	                std::int32_t turnOnMs,
+	                std::int32_t turnOffMs,
 	                bool languageBg,
 	                const char *softwareVersion,
 	                const char *serialNumber)
@@ -114,7 +121,7 @@ namespace tc_link
 		const std::array<std::uint8_t, 7> localization = languageBg ? std::array<std::uint8_t, 7>{ 'b', 'g', 0x00, 0x00, 0x00, 0x00, 0xFF } :
 		                                                              std::array<std::uint8_t, 7>{ 'e', 'n', 0x40, 0x00, 0x00, 0x00, 0xFF };
 
-		ok &= ddop.add_device("Pneumatic seeder", softwareVersion, serialNumber, structure_label(widthMm, offsetXMm, softwareVersion), localization, std::vector<std::uint8_t>(), clientName);
+		ok &= ddop.add_device("Pneumatic seeder", softwareVersion, serialNumber, structure_label(widthMm, offsetXMm, turnOnMs, turnOffMs, softwareVersion), localization, std::vector<std::uint8_t>(), clientName);
 
 		// Основен елемент
 		ok &= ddop.add_device_element("Seeder", ELEMENT_DEVICE, 0, ElementType::Device, OBJ_DEVICE_ELEMENT);
@@ -135,6 +142,9 @@ namespace tc_link
 		ok &= ddop.add_device_process_data("Section Control State", ddi(DataDescriptionIndex::SectionControlState), isobus::NULL_OBJECT_ID, PROP_DEFAULT_SET | PROP_SETTABLE, TRIG_ON_CHANGE | TRIG_TIME, OBJ_SECTION_CONTROL_STATE);
 		ok &= ddop.add_device_process_data("Actual Work State 1-16", ddi(DataDescriptionIndex::ActualCondensedWorkState1_16), isobus::NULL_OBJECT_ID, PROP_DEFAULT_SET, TRIG_ON_CHANGE | TRIG_TIME, OBJ_ACTUAL_CONDENSED);
 		ok &= ddop.add_device_process_data("Setpoint Work State 1-16", ddi(DataDescriptionIndex::SetpointCondensedWorkState1_16), isobus::NULL_OBJECT_ID, PROP_DEFAULT_SET | PROP_SETTABLE, TRIG_ON_CHANGE, OBJ_SETPOINT_CONDENSED);
+		// Изпреварване: TC праща „ВКЛ“ turnOnMs преди линията (сеялката го ползва, за да се спусне навреме)
+		ok &= ddop.add_device_property("Turn On Time", turnOnMs, ddi(DataDescriptionIndex::SCSetpointTurnOnTime), OBJ_PRESENTATION_MS, OBJ_TURN_ON_TIME);
+		ok &= ddop.add_device_property("Turn Off Time", turnOffMs, ddi(DataDescriptionIndex::SCSetpointTurnOffTime), OBJ_PRESENTATION_MS, OBJ_TURN_OFF_TIME);
 
 		// Секции: 1 = лява, 2 = дясна (по посоката на движение, Y > 0 надясно)
 		const std::int32_t sectionWidth = widthMm / NUMBER_OF_SECTIONS;
@@ -149,6 +159,7 @@ namespace tc_link
 
 		ok &= ddop.add_device_value_presentation("mm", 0, 1.0f, 0, OBJ_PRESENTATION_MM);
 		ok &= ddop.add_device_value_presentation("m", 0, 0.001f, 2, OBJ_PRESENTATION_M);
+		ok &= ddop.add_device_value_presentation("ms", 0, 1.0f, 0, OBJ_PRESENTATION_MS);
 
 		if (!ok)
 		{
@@ -167,7 +178,7 @@ namespace tc_link
 		connector->add_reference_to_child_object(OBJ_CONNECTOR_TYPE);
 
 		auto boom = element(OBJ_BOOM);
-		for (std::uint16_t child : { OBJ_BOOM_X, OBJ_BOOM_Y, OBJ_BOOM_Z, OBJ_BOOM_WIDTH, OBJ_SECTION_CONTROL_STATE, OBJ_ACTUAL_CONDENSED, OBJ_SETPOINT_CONDENSED })
+		for (std::uint16_t child : { OBJ_BOOM_X, OBJ_BOOM_Y, OBJ_BOOM_Z, OBJ_BOOM_WIDTH, OBJ_SECTION_CONTROL_STATE, OBJ_ACTUAL_CONDENSED, OBJ_SETPOINT_CONDENSED, OBJ_TURN_ON_TIME, OBJ_TURN_OFF_TIME })
 		{
 			boom->add_reference_to_child_object(child);
 		}
@@ -192,7 +203,15 @@ namespace tc_link
 		widthMm = params.get(seeder::ParamId::WidthMm);
 		ddop = std::make_shared<isobus::DeviceDescriptorObjectPool>();
 		const bool bg = (0 == params.get(seeder::ParamId::Language));
-		if (!build_ddop(*ddop, internal->get_NAME().get_full_name(), widthMm, params.get(seeder::ParamId::OffsetXMm), bg, softwareVersion, serialNumber))
+		if (!build_ddop(*ddop,
+		                internal->get_NAME().get_full_name(),
+		                widthMm,
+		                params.get(seeder::ParamId::OffsetXMm),
+		                params.get(seeder::ParamId::TcLeadMs),
+		                params.get(seeder::ParamId::TcOffMs),
+		                bg,
+		                softwareVersion,
+		                serialNumber))
 		{
 			return;
 		}

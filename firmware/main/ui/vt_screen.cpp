@@ -2,6 +2,8 @@
 
 #include "../vt_ids.hpp"
 
+#include <cstdio>
+
 namespace ui
 {
 	namespace
@@ -18,6 +20,18 @@ namespace ui
 		constexpr std::uint32_t SERIOUS_ALARMS = seeder::alarm_bit(Alarm::LiftTimeout) | seeder::alarm_bit(Alarm::LowerTimeout) |
 		  seeder::alarm_bit(Alarm::WingsInTimeout) | seeder::alarm_bit(Alarm::WingsOutTimeout) | seeder::alarm_bit(Alarm::BlockedLeft) |
 		  seeder::alarm_bit(Alarm::BlockedRight) | seeder::alarm_bit(Alarm::LiftSensorsConflict) | seeder::alarm_bit(Alarm::WingSensorsConflict);
+
+		/// „ВДИГАНЕ СЛЕД 1.8м“ – разстоянието в метри с един знак след запетаята
+		std::string with_distance(texts::Lang lang, Id prefix, std::int32_t cm)
+		{
+			char number[16];
+			const std::int32_t dm = (cm + 5) / 10;
+			std::snprintf(number, sizeof(number), " %ld.%ld", static_cast<long>(dm / 10), static_cast<long>(dm % 10));
+			std::string result = texts::get(lang, prefix);
+			result += number;
+			result += texts::get(lang, Id::Metre);
+			return result;
+		}
 
 		int count_bits(std::uint32_t v)
 		{
@@ -254,36 +268,68 @@ namespace ui
 		}
 		put_string(sink, vt_ids::STR_WINGS, texts::get(L, wings), vt_ids::STR_WINGS_LEN);
 
-		// --- автоматичен цикъл
-		Id seq = Id::SeqManual;
-		if (isAuto)
+		// --- автоматичен цикъл (с оставащото разстояние до вдигане/спускане)
+		std::string seq = texts::get(L, Id::SeqManual);
+		if (isAuto && !st.autoHydraulics)
+		{
+			seq = texts::get(L, Id::SeqSectionsOnly);
+		}
+		else if (isAuto && (seeder::Pause::Stopped == st.pause))
+		{
+			seq = texts::get(L, Id::SeqPausedStopped);
+		}
+		else if (isAuto && (seeder::Pause::NoSpeed == st.pause))
+		{
+			seq = texts::get(L, Id::SeqNoSpeed);
+		}
+		else if (isAuto)
 		{
 			switch (st.seq)
 			{
 				case SeqState::Idle:
-					seq = Id::SeqIdle;
+					seq = texts::get(L, Id::SeqIdle);
 					break;
 				case SeqState::Working:
-					seq = Id::SeqWorking;
+					seq = texts::get(L, Id::SeqWorking);
 					break;
-				case SeqState::WaitA:
-					seq = Id::SeqWaitA;
+				case SeqState::WaitLift:
+					seq = (st.liftInCm > 0) ? with_distance(L, Id::SeqLiftIn, st.liftInCm) : texts::get(L, Id::SeqWaitA);
 					break;
 				case SeqState::Lifting:
-					seq = Id::SeqLifting;
+					seq = texts::get(L, Id::SeqLifting);
 					break;
 				case SeqState::Turning:
-					seq = Id::SeqTurning;
+					seq = texts::get(L, Id::SeqTurning);
+					break;
+				case SeqState::WaitLower:
+					seq = (st.lowerInCm >= 0) ? with_distance(L, Id::SeqLowerIn, st.lowerInCm) : texts::get(L, Id::SeqTurning);
 					break;
 				case SeqState::Lowering:
-					seq = Id::SeqLowering;
+					seq = texts::get(L, Id::SeqLowering);
 					break;
 				case SeqState::Ready:
-					seq = Id::SeqReady;
+					seq = texts::get(L, Id::SeqReady);
 					break;
 			}
 		}
-		put_string(sink, vt_ids::STR_SEQUENCE, texts::get(L, seq), vt_ids::STR_SEQUENCE_LEN);
+		put_string(sink, vt_ids::STR_SEQUENCE, seq, vt_ids::STR_SEQUENCE_LEN);
+
+		// --- скорост и източник („8.5 км/ч MSS“)
+		std::string speed = texts::get(L, Id::SpeedNone);
+		if (st.speedValid)
+		{
+			char number[16];
+			const std::int32_t tenths = static_cast<std::int32_t>(st.speedKmh * 10.0f + 0.5f);
+			std::snprintf(number, sizeof(number), "%ld.%ld ", static_cast<long>(tenths / 10), static_cast<long>(tenths % 10));
+			speed = number;
+			speed += texts::get(L, Id::KmH);
+			speed += " ";
+			speed += seeder::speed_source_name(st.speedSource);
+		}
+		put_string(sink, vt_ids::STR_SPEED, speed, vt_ids::STR_SPEED_LEN);
+
+		// --- бутон „АВТО ХИДРАВЛИКА“: зелен, когато е включена
+		put_background(sink, vt_ids::KEY_AUTOHYD, st.autoHydraulics ? COLOUR_LIME : COLOUR_GREY);
 
 		// --- секции: зелено = работи, жълто = поискана, но блокирана, сиво = изключена
 		const std::uint16_t sectionIds[2] = { vt_ids::STR_SECTION1, vt_ids::STR_SECTION2 };
@@ -338,6 +384,14 @@ namespace ui
 		else if (!message.empty() && (static_cast<std::int32_t>(messageUntilMs - in.nowMs) > 0))
 		{
 			msg = message;
+		}
+		else if (isAuto && st.stoppedLong)
+		{
+			msg = texts::get(L, Id::StoppedLong);
+		}
+		else if (isAuto && st.lateLowering && ((SeqState::Lowering == st.seq) || (SeqState::Ready == st.seq)))
+		{
+			msg = texts::get(L, Id::LateLowering);
 		}
 		else
 		{
@@ -412,6 +466,16 @@ namespace ui
 				wantedMask = vt_ids::MASK_MAIN;
 				set_mask(sink, wantedMask);
 				return Command::None;
+			case vt_ids::KEY_PAGE2:
+				wantedMask = vt_ids::MASK_SETTINGS2;
+				set_mask(sink, wantedMask);
+				return Command::None;
+			case vt_ids::KEY_PAGE1:
+				wantedMask = vt_ids::MASK_SETTINGS;
+				set_mask(sink, wantedMask);
+				return Command::None;
+			case vt_ids::KEY_AUTOHYD:
+				return Command::ToggleAutoHydraulics;
 			case vt_ids::KEY_ACK:
 				return Command::AckAlarms;
 			default:

@@ -33,7 +33,7 @@ FONT_H = {F6x8: 8, F8x8: 8, F8x12: 12, F12x16: 16, F16x16: 16, F16x24: 24, F24x3
 
 # ---------------------------------------------------------------- типове обекти
 T_WORKING_SET, T_DATA_MASK, T_ALARM_MASK, T_CONTAINER, T_SOFT_KEY_MASK, T_KEY = 0, 1, 2, 3, 4, 5
-T_INPUT_NUMBER, T_OUTPUT_STRING, T_OUTPUT_NUMBER = 9, 11, 12
+T_INPUT_BOOLEAN, T_INPUT_NUMBER, T_OUTPUT_STRING, T_OUTPUT_NUMBER = 7, 9, 11, 12
 T_OUTPUT_RECTANGLE, T_OUTPUT_ELLIPSE, T_OUTPUT_POLYGON = 14, 15, 16
 T_LINE_ATTRIBUTES, T_FILL_ATTRIBUTES = 24, 25
 FILL_WITH_COLOUR = 2
@@ -66,17 +66,21 @@ def oid(name, value):
 
 WORKING_SET = oid("WORKING_SET", 0)
 MASK_MAIN = oid("MASK_MAIN", 1000)
-MASK_SETTINGS = oid("MASK_SETTINGS", 1100)
+MASK_SETTINGS = oid("MASK_SETTINGS", 1100)  # настройки, стр. 1: машина и хидравлика
+MASK_SETTINGS2 = oid("MASK_SETTINGS2", 1101)  # настройки, стр. 2: край на нивата, TC и скорост
 MASK_ALARM = oid("MASK_ALARM", 1200)  # „АЛАРМА“ – висок приоритет и най-силен звук за всички аларми
 SKM_MAIN = oid("SKM_MAIN", 2000)
 SKM_SETTINGS = oid("SKM_SETTINGS", 2100)
+SKM_SETTINGS2 = oid("SKM_SETTINGS2", 2150)
 SKM_ALARM = oid("SKM_ALARM", 2200)
 
 KEYS_MAIN = ["KEY_LIFT", "KEY_LOWER", "KEY_STOP", "KEY_MODE", "KEY_SECTION1", "KEY_SECTION2",
-             "KEY_WINGS_IN", "KEY_WINGS_OUT", "KEY_SETTINGS"]
+             "KEY_WINGS_IN", "KEY_WINGS_OUT", "KEY_SETTINGS", "KEY_AUTOHYD"]
 for i, k in enumerate(KEYS_MAIN):
     oid(k, 2001 + i)
 oid("KEY_BACK", 2101)
+oid("KEY_PAGE2", 2102)
+oid("KEY_PAGE1", 2151)
 oid("KEY_ACK", 2201)
 
 FONT_BIG = oid("FONT_BIG", 3001)  # 16x24 бял
@@ -93,7 +97,7 @@ DYN_STRINGS = [
     ("STR_TC", 4002, 16),
     ("STR_POSITION", 4003, 13),
     ("STR_WINGS", 4004, 13),
-    ("STR_SEQUENCE", 4005, 13),
+    ("STR_SEQUENCE", 4005, 19),
     ("STR_SECTION1", 4006, 12),
     ("STR_SECTION2", 4007, 12),
     ("STR_HOPPER", 4008, 13),
@@ -101,6 +105,7 @@ DYN_STRINGS = [
     ("STR_MESSAGE", 4010, 38),
     ("STR_ALARM_TEXT", 4011, 26),
     ("STR_ALARM_MORE", 4012, 26),
+    ("STR_SPEED", 4013, 15),
 ]
 for name, num, _ in DYN_STRINGS:
     oid(name, num)
@@ -154,24 +159,37 @@ def read_param_defs():
 
 
 # Редове в менюто „Настройки“: (ParamId, етикет БГ, етикет EN, мерна единица БГ, EN, мащаб, знаци след запетаята)
-SETTINGS_ROWS = [
+# мащаб None = отметка (Input Boolean, 0/1)
+SETTINGS_PAGE1 = [  # машина и хидравлика
     ("WaitAMs", "Таймер А (изчакване)", "Timer A (wait)", "s", "s", 0.001, 1),
-    ("TurnBMs", "Таймер Б (обръщане)", "Timer B (turn)", "s", "s", 0.001, 1),
     ("LiftMaxMs", "Макс. вдигане", "Max lift time", "s", "s", 0.001, 1),
     ("LowerMaxMs", "Макс. спускане", "Max lower time", "s", "s", 0.001, 1),
     ("WingsMaxMs", "Макс. крила", "Max wings time", "s", "s", 0.001, 1),
-    ("LowerDelayMs", "Закъснение Y", "Section delay Y", "s", "s", 0.001, 1),
+    ("LowerDelayMs", "Закъсн. секции", "Section delay", "s", "s", 0.001, 1),
+    ("WingsNeedRaised", "Крила само горе", "Wings only raised", "1/0", "1/0", 1.0, 0),
     ("FanMinRpm", "Мин. обор. вентил.", "Fan min speed", "о/м", "rpm", 1.0, 0),
     ("FanPulsesPerRev", "Импулси/оборот", "Fan pulses/rev", "", "", 1.0, 0),
     ("FanGraceMs", "Вентил. изчакване", "Fan start grace", "s", "s", 0.001, 1),
-    ("WingsNeedRaised", "Крила само горе", "Wings only raised", "1/0", "1/0", 1.0, 0),
-    ("WidthMm", "Работна ширина", "Working width", "m", "m", 0.001, 2),
-    ("OffsetXMm", "Отместване X", "Offset X", "m", "m", 0.001, 2),
     ("HopperDelayMs", "Закъсн. бункер", "Hopper delay", "s", "s", 0.001, 1),
     ("BlockedDelayMs", "Закъсн. ботуши", "Boot block delay", "s", "s", 0.001, 1),
     ("Language", "Език 0=БГ 1=EN", "Lang 0=BG 1=EN", "", "", 1.0, 0),
     ("JoystickMode", "Джойстик 0=AUX 1=пряк", "Joystick 0=AUX 1=dir", "", "", 1.0, 0),
 ]
+SETTINGS_PAGE2 = [  # край на нивата, TC и скорост
+    ("AutoHydraulics", "Авто хидравлика (TC)", "Auto hydraulics (TC)", "", "", None, 0),
+    ("LiftDistanceCm", "Вдигане след X", "Lift after X", "m", "m", 0.01, 2),
+    ("LowerBeforeCm", "Долу преди линия Y", "Down before line Y", "m", "m", 0.01, 2),
+    ("TcLeadMs", "Изпревар. TC вкл.", "TC lead time ON", "s", "s", 0.001, 1),
+    ("TcOffMs", "Изпревар. TC изкл.", "TC lead time OFF", "s", "s", 0.001, 1),
+    ("SeedTravelMs", "Път на семето", "Seed travel time", "s", "s", 0.001, 1),
+    ("LowerTimeMs", "Време спускане", "Lowering time", "s", "s", 0.001, 1),
+    ("StopSpeedKmh10", "Спрян под", "Stopped below", "км/ч", "km/h", 0.1, 1),
+    ("StopWarnS", "Съобщ. спрян след", "Stop warning after", "s", "s", 1.0, 0),
+    ("SpeedSource", "Източник скор. 0-4", "Speed source 0-4", "", "", 1.0, 0),
+    ("WidthMm", "Работна ширина", "Working width", "m", "m", 0.001, 2),
+    ("OffsetXMm", "Отместване X", "Offset X", "m", "m", 0.001, 2),
+]
+SETTINGS_ROWS = SETTINGS_PAGE1 + SETTINGS_PAGE2
 
 # AUX-N функции (ISO 11783-6, Auxiliary Function Type 2): водачът ги задава на бутони на терминала
 AUX_FUNCTIONS = [
@@ -187,8 +205,9 @@ AUX_FUNCTIONS = [
 ]
 for i, row in enumerate(AUX_FUNCTIONS):
     oid(row[0], 8001 + i)
-for i, row in enumerate(SETTINGS_ROWS):
-    oid("IN_" + row[0], 6001 + i)
+_PARAM_ORDER = list(read_param_defs())
+for row in SETTINGS_ROWS:
+    oid("IN_" + row[0], 6001 + _PARAM_ORDER.index(row[0]))
 
 # ---------------------------------------------------------------- текстове
 TEXT = {
@@ -202,7 +221,9 @@ TEXT = {
         "lbl_rpm": "о/мин",
         "lbl_hopper": "Бункер:",
         "lbl_boots": "Ботуши:",
-        "settings_title": "НАСТРОЙКИ",
+        "settings_title": "НАСТРОЙКИ 1/2",
+        "settings2_title": "НАСТРОЙКИ 2/2",
+        "speed_none": "--- км/ч",
         "alarm_title": "АЛАРМА",
         "alarm_hint": "Натиснете ПОТВЪРДИ",
         "hopper_empty": "ПРАЗЕН",
@@ -211,7 +232,9 @@ TEXT = {
             "KEY_MODE": ["АВТО/", "РЪЧЕН"], "KEY_SECTION1": ["СЕКЦИЯ", "ЛЯВА"],
             "KEY_SECTION2": ["СЕКЦИЯ", "ДЯСНА"], "KEY_WINGS_IN": ["КРИЛА", "ПРИБЕРИ"],
             "KEY_WINGS_OUT": ["КРИЛА", "РАЗГЪНИ"], "KEY_SETTINGS": ["НАСТРОЙ-", "КИ"],
+            "KEY_AUTOHYD": ["АВТО", "ХИДРАВЛ."],
             "KEY_BACK": ["НАЗАД"], "KEY_ACK": ["ПОТВЪР-", "ДИ"],
+            "KEY_PAGE2": ["СТР. 2", ">>"], "KEY_PAGE1": ["<<", "СТР. 1"],
         },
         "sec1": "ЛЯВА", "sec2": "ДЯСНА",
     },
@@ -225,7 +248,9 @@ TEXT = {
         "lbl_rpm": "rpm",
         "lbl_hopper": "Hopper:",
         "lbl_boots": "Boots:",
-        "settings_title": "SETTINGS",
+        "settings_title": "SETTINGS 1/2",
+        "settings2_title": "SETTINGS 2/2",
+        "speed_none": "--- km/h",
         "alarm_title": "ALARM",
         "alarm_hint": "Press ACK",
         "hopper_empty": "EMPTY",
@@ -234,7 +259,9 @@ TEXT = {
             "KEY_MODE": ["AUTO/", "MANUAL"], "KEY_SECTION1": ["SECTION", "LEFT"],
             "KEY_SECTION2": ["SECTION", "RIGHT"], "KEY_WINGS_IN": ["WINGS", "FOLD"],
             "KEY_WINGS_OUT": ["WINGS", "UNFOLD"], "KEY_SETTINGS": ["SETUP"],
+            "KEY_AUTOHYD": ["AUTO", "HYDRAUL."],
             "KEY_BACK": ["BACK"], "KEY_ACK": ["ACK"],
+            "KEY_PAGE2": ["PAGE 2", ">>"], "KEY_PAGE1": ["<<", "PAGE 1"],
         },
         "sec1": "LEFT", "sec2": "RIGHT",
     },
@@ -386,6 +413,12 @@ class Pool:
                 u8(2) + u8(options2) + u8(0))
         return self.add(object_id, data)
 
+    def input_boolean(self, object_id, width, bg, font_id, value):
+        """Отметка (ISO 11783-6 Input Boolean): водачът я превключва, VT праща Change Numeric Value 0/1"""
+        data = (u16(object_id) + u8(T_INPUT_BOOLEAN) + u8(bg) + u16(width) + u16(font_id) + u16(NULL_ID) +
+                u8(1 if value else 0) + u8(1) + u8(0))
+        return self.add(object_id, data)
+
     def label(self, text, font_id, width=None, height=None, bg=BLACK, transparent=True, justification=0):
         fw, fh = {FONT_BIG: (16, 24), FONT_MED: (12, 16), FONT_SMALL: (8, 12), FONT_KEY: (8, 12), FONT_TITLE: (16, 24),
                   FONT_BIG_BLACK: (16, 24), FONT_INPUT: (12, 16)}[font_id]
@@ -497,10 +530,13 @@ def build(lang, params):
     for i, name in enumerate(KEYS_MAIN):
         make_key(name, i + 1)
     make_key("KEY_BACK", 20)
+    make_key("KEY_PAGE2", 21)
+    make_key("KEY_PAGE1", 22)
     make_key("KEY_ACK", 30)
 
     p.soft_key_mask(SKM_MAIN, BLACK, [IDS[k] for k in KEYS_MAIN])
-    p.soft_key_mask(SKM_SETTINGS, BLACK, [IDS["KEY_BACK"]])
+    p.soft_key_mask(SKM_SETTINGS, BLACK, [IDS["KEY_BACK"], IDS["KEY_PAGE2"]])
+    p.soft_key_mask(SKM_SETTINGS2, BLACK, [IDS["KEY_BACK"], IDS["KEY_PAGE1"]])
     p.soft_key_mask(SKM_ALARM, BLACK, [IDS["KEY_ACK"]])
 
     # --- основен екран: горе графика (изглед отзад), отдолу редове с текст
@@ -509,6 +545,7 @@ def build(lang, params):
     kids.append((p.label(t["title"], FONT_TITLE), 8, 6))
     kids.append((p.string(IDS["STR_MODE"], 7 * 16 + 8, 28, YELLOW, FONT_BIG_BLACK, "", DYN_LEN["STR_MODE"], justification=1), MASK_PX - 7 * 16 - 16, 4))
     kids.append((p.string(IDS["STR_TC"], 16 * 12, 16, BLACK, FONT_MED, "TC: ---", DYN_LEN["STR_TC"]), 8, 40))
+    kids.append((p.string(IDS["STR_SPEED"], DYN_LEN["STR_SPEED"] * 12, 16, BLACK, FONT_MED, t["speed_none"], DYN_LEN["STR_SPEED"]), 214, 40))
 
     kids.append((p.rect(MASK_PX, 5, FILL_SOIL), 0, 228))  # земя
     kids.append((GFX_MACHINE, GFX_CONSTANTS["MACHINE_X"], GFX_CONSTANTS["MACHINE_Y_LOWERED"]))
@@ -537,23 +574,30 @@ def build(lang, params):
     assert y + 16 <= MASK_PX, "основният екран не се побира"
     p.data_mask(MASK_MAIN, BLACK, SKM_MAIN, kids)
 
-    # --- настройки
-    kids = [(p.label(t["settings_title"], FONT_TITLE), 8, 4)]
-    y = 36
-    row_h = 27
-    for i, (pid, lbl_bg, lbl_en, unit_bg, unit_en, scale, decimals) in enumerate(SETTINGS_ROWS):
-        d = params[pid]
-        offset = d["min"] if d["min"] < 0 else 0
-        kids.append((p.label(lbl_bg if lang == "bg" else lbl_en, FONT_MED), 8, y + 4))
-        p.input_number(IDS["IN_" + pid], 112, 25, WHITE, FONT_INPUT, d["def"] - offset, d["min"] - offset, d["max"] - offset,
-                       offset, scale, decimals)
-        kids.append((IDS["IN_" + pid], 296, y))
-        unit = unit_bg if lang == "bg" else unit_en
-        if unit:
-            kids.append((p.label(unit, FONT_MED), 414, y + 4))
-        y += row_h
-    assert y <= MASK_PX, "настройките не се побират"
-    p.data_mask(MASK_SETTINGS, BLACK, SKM_SETTINGS, kids)
+    # --- настройки: две страници
+    def settings_page(mask_id, skm_id, title, rows):
+        kids = [(p.label(title, FONT_TITLE), 8, 4)]
+        y = 36
+        row_h = 30
+        for pid, lbl_bg, lbl_en, unit_bg, unit_en, scale, decimals in rows:
+            d = params[pid]
+            kids.append((p.label(lbl_bg if lang == "bg" else lbl_en, FONT_MED), 8, y + 5))
+            if scale is None:
+                p.input_boolean(IDS["IN_" + pid], 26, WHITE, FONT_INPUT, d["def"])
+            else:
+                offset = d["min"] if d["min"] < 0 else 0
+                p.input_number(IDS["IN_" + pid], 112, 26, WHITE, FONT_INPUT, d["def"] - offset, d["min"] - offset, d["max"] - offset,
+                               offset, scale, decimals)
+            kids.append((IDS["IN_" + pid], 296, y))
+            unit = unit_bg if lang == "bg" else unit_en
+            if unit:
+                kids.append((p.label(unit, FONT_MED), 414, y + 5))
+            y += row_h
+        assert y <= MASK_PX, "настройките не се побират"
+        p.data_mask(mask_id, BLACK, skm_id, kids)
+
+    settings_page(MASK_SETTINGS, SKM_SETTINGS, t["settings_title"], SETTINGS_PAGE1)
+    settings_page(MASK_SETTINGS2, SKM_SETTINGS2, t["settings2_title"], SETTINGS_PAGE2)
 
     # --- аларма: един червен екран за всички аларми – висок приоритет и най-силен звук
     kids = [

@@ -124,6 +124,9 @@ namespace
 			{ Id::Ok, Id::BlockedBoth, vt_ids::STR_HOPPER_LEN },
 			{ Id::MoreAlarms, Id::MoreAlarms, vt_ids::STR_ALARM_MORE_LEN },
 			{ Id::AppliesAfterRestart, Id::AuxAssignmentFailed, vt_ids::STR_MESSAGE_LEN },
+			{ Id::SeqPausedStopped, Id::SeqSectionsOnly, vt_ids::STR_SEQUENCE_LEN },
+			{ Id::SpeedNone, Id::SpeedNone, vt_ids::STR_SPEED_LEN },
+			{ Id::StoppedLong, Id::LateLowering, vt_ids::STR_MESSAGE_LEN },
 		};
 		for (auto lang : { texts::Lang::Bg, texts::Lang::En })
 		{
@@ -153,6 +156,13 @@ namespace
 				CHECK(utf8_length(t) <= vt_ids::STR_ALARM_TEXT_LEN);
 				CHECK(utf8_length(t) + 2 <= vt_ids::STR_MESSAGE_LEN);
 			}
+			// „СПУСКАНЕ СЛЕД 99.9м“ трябва да се побере
+			for (auto prefix : { Id::SeqLiftIn, Id::SeqLowerIn })
+			{
+				CHECK(utf8_length(texts::get(lang, prefix)) + 5 + utf8_length(texts::get(lang, Id::Metre)) <= vt_ids::STR_SEQUENCE_LEN);
+			}
+			// „12.5 км/ч 65256“
+			CHECK(5 + utf8_length(texts::get(lang, Id::KmH)) + 1 + 5 <= vt_ids::STR_SPEED_LEN);
 			for (int r = 0; r <= static_cast<int>(seeder::Reject::SensorConflict); r++)
 			{
 				CHECK(utf8_length(texts::reject(lang, static_cast<seeder::Reject>(r))) <= vt_ids::STR_MESSAGE_LEN);
@@ -202,7 +212,8 @@ namespace
 		CHECK(sink.strings[vt_ids::STR_MODE] == texts::to_vt(texts::Lang::Bg, "РЪЧЕН", vt_ids::STR_MODE_LEN));
 		CHECK(sink.numbers[vt_ids::NUM_FAN_RPM] == 3200);
 		CHECK(sink.numbers[vt_ids::IN_OffsetXMm] == static_cast<std::uint32_t>(-1500 + 20000));
-		CHECK(sink.numbers[vt_ids::IN_TurnBMs] == 8000);
+		CHECK(sink.numbers[vt_ids::IN_LiftDistanceCm] == 250);
+		CHECK(sink.numbers[vt_ids::IN_AutoHydraulics] == 0);
 		CHECK(sink.colours[vt_ids::STR_SECTION1] == ui::COLOUR_SILVER);
 
 		const int before = sink.sends;
@@ -435,6 +446,81 @@ namespace
 		screen.refresh(in, sink);
 		CHECK(sink.strings[vt_ids::STR_MESSAGE] == std::string(vt_ids::STR_MESSAGE_LEN, ' '));
 	}
+	void test_headland_screen()
+	{
+		std::printf("headland: speed, distances, pause, auto hydraulics key, settings pages\n");
+		const auto L = texts::Lang::Bg;
+		ui::VtScreen screen(L);
+		FakeSink sink;
+		screen.on_connected();
+		auto in = base_input();
+		screen.refresh(in, sink);
+		CHECK(sink.strings[vt_ids::STR_SPEED] == texts::to_vt(L, "--- км/ч", vt_ids::STR_SPEED_LEN));
+		CHECK(sink.colours[vt_ids::KEY_AUTOHYD] == ui::COLOUR_GREY);
+
+		in.status.mode = seeder::Mode::Auto;
+		in.status.autoHydraulics = true;
+		in.status.speedValid = true;
+		in.status.speedKmh = 8.46f;
+		in.status.speedSource = seeder::SpeedSource::Mss;
+		in.status.seq = seeder::SeqState::WaitLift;
+		in.status.liftInCm = 183;
+		screen.refresh(in, sink);
+		CHECK(sink.strings[vt_ids::STR_SPEED] == texts::to_vt(L, "8.5 км/ч MSS", vt_ids::STR_SPEED_LEN));
+		CHECK(sink.colours[vt_ids::KEY_AUTOHYD] == ui::COLOUR_LIME);
+		CHECK(sink.strings[vt_ids::STR_SEQUENCE] == texts::to_vt(L, "ВДИГАНЕ СЛЕД 1.8м", vt_ids::STR_SEQUENCE_LEN));
+
+		in.status.liftInCm = 0; // разстоянието е изминато, чака Таймер А
+		screen.refresh(in, sink);
+		CHECK(sink.strings[vt_ids::STR_SEQUENCE] == texts::to_vt(L, "ИЗЧАКВАНЕ А", vt_ids::STR_SEQUENCE_LEN));
+
+		in.status.seq = seeder::SeqState::WaitLower;
+		in.status.lowerInCm = 1234;
+		screen.refresh(in, sink);
+		CHECK(sink.strings[vt_ids::STR_SEQUENCE] == texts::to_vt(L, "СПУСКАНЕ СЛЕД 12.3м", vt_ids::STR_SEQUENCE_LEN));
+
+		in.status.pause = seeder::Pause::Stopped;
+		screen.refresh(in, sink);
+		CHECK(sink.strings[vt_ids::STR_SEQUENCE] == texts::to_vt(L, "ПАУЗА: СПРЯН", vt_ids::STR_SEQUENCE_LEN));
+		CHECK(sink.strings[vt_ids::STR_MESSAGE] == std::string(vt_ids::STR_MESSAGE_LEN, ' '));
+		in.status.stoppedLong = true;
+		screen.refresh(in, sink);
+		CHECK(sink.strings[vt_ids::STR_MESSAGE] == texts::to_vt(L, "Тракторът е спрян - автоматиката чака", vt_ids::STR_MESSAGE_LEN));
+		CHECK(sink.mask == vt_ids::MASK_MAIN); // не е аларма
+
+		in.status.pause = seeder::Pause::NoSpeed;
+		in.status.stoppedLong = false;
+		in.status.speedValid = false;
+		screen.refresh(in, sink);
+		CHECK(sink.strings[vt_ids::STR_SEQUENCE] == texts::to_vt(L, "НЯМА СКОРОСТ", vt_ids::STR_SEQUENCE_LEN));
+		CHECK(sink.strings[vt_ids::STR_SPEED] == texts::to_vt(L, "--- км/ч", vt_ids::STR_SPEED_LEN));
+
+		in.status.autoHydraulics = false;
+		screen.refresh(in, sink);
+		CHECK(sink.strings[vt_ids::STR_SEQUENCE] == texts::to_vt(L, "САМО СЕКЦИИ", vt_ids::STR_SEQUENCE_LEN));
+		CHECK(sink.colours[vt_ids::KEY_AUTOHYD] == ui::COLOUR_GREY);
+
+		// бутонът и отметката
+		CHECK(screen.on_soft_key(vt_ids::KEY_AUTOHYD, sink) == seeder::Command::ToggleAutoHydraulics);
+		auto change = screen.on_numeric_change(vt_ids::IN_AutoHydraulics, 1);
+		CHECK(change.valid && (change.id == seeder::ParamId::AutoHydraulics) && (change.value == 1));
+		change = screen.on_numeric_change(vt_ids::IN_LiftDistanceCm, 300);
+		CHECK(change.valid && (change.id == seeder::ParamId::LiftDistanceCm) && (change.value == 300));
+
+		// страници на настройките
+		screen.on_soft_key(vt_ids::KEY_SETTINGS, sink);
+		CHECK(sink.mask == vt_ids::MASK_SETTINGS);
+		screen.on_soft_key(vt_ids::KEY_PAGE2, sink);
+		CHECK(sink.mask == vt_ids::MASK_SETTINGS2);
+		in.status.mode = seeder::Mode::Manual;
+		screen.refresh(in, sink);
+		CHECK(sink.mask == vt_ids::MASK_SETTINGS2);
+		screen.on_soft_key(vt_ids::KEY_PAGE1, sink);
+		CHECK(sink.mask == vt_ids::MASK_SETTINGS);
+		screen.on_soft_key(vt_ids::KEY_PAGE2, sink);
+		screen.on_soft_key(vt_ids::KEY_BACK, sink);
+		CHECK(sink.mask == vt_ids::MASK_MAIN);
+	}
 } // namespace
 
 int main()
@@ -448,6 +534,7 @@ int main()
 	test_numeric_input();
 	test_graphics();
 	test_reject_message();
+	test_headland_screen();
 	if (0 == failures)
 	{
 		std::printf("ALL UI TESTS PASSED\n");

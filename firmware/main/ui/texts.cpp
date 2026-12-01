@@ -29,7 +29,7 @@ namespace texts
 		  { "МЕЖДИННО", "MIDDLE" }, // WingsMiddle
 		  { "ПРИБИРА...", "FOLDING..." }, // WingsFolding
 		  { "РАЗГЪВА...", "UNFOLDING..." }, // WingsUnfolding
-		  { "РЪЧЕН", "MANUAL" }, // SeqManual (13)
+		  { "РЪЧЕН", "MANUAL" }, // SeqManual (18)
 		  { "ИЗЧАКВА TC", "WAITING TC" }, // SeqIdle
 		  { "РАБОТА", "WORKING" }, // SeqWorking
 		  { "ИЗЧАКВАНЕ А", "WAIT A" }, // SeqWaitA
@@ -49,6 +49,16 @@ namespace texts
 		  { "+ още аларми", "+ more alarms" }, // MoreAlarms (26)
 		  { "Важи след рестарт на контролера", "Takes effect after restart" }, // AppliesAfterRestart (38)
 		  { "AUX: задайте бутоните на терминала", "AUX: assign joystick on the terminal" }, // AuxAssignmentFailed (38)
+		  { "ВДИГАНЕ СЛЕД", "LIFT IN" }, // SeqLiftIn (+ " 12.3м" <= 18)
+		  { "СПУСКАНЕ СЛЕД", "LOWER IN" }, // SeqLowerIn
+		  { "ПАУЗА: СПРЯН", "PAUSED: STOPPED" }, // SeqPausedStopped
+		  { "НЯМА СКОРОСТ", "NO SPEED" }, // SeqNoSpeed
+		  { "САМО СЕКЦИИ", "SECTIONS ONLY" }, // SeqSectionsOnly
+		  { "м", "m" }, // Metre
+		  { "км/ч", "km/h" }, // KmH
+		  { "--- км/ч", "--- km/h" }, // SpeedNone (14)
+		  { "Тракторът е спрян - автоматиката чака", "Tractor stopped - automation waits" }, // StoppedLong (38)
+		  { "Късно спускане: увеличете изпрев. TC", "Late lowering: increase TC lead time" }, // LateLowering (38)
 		} };
 
 		constexpr std::array<Pair, static_cast<std::size_t>(seeder::Alarm::Count)> ALARMS = { {
@@ -62,6 +72,7 @@ namespace texts
 		  { "Ниски обороти вентилатор", "Fan speed low" },
 		  { "Датчици горе/долу: грешка", "Lift sensors conflict" },
 		  { "Датчици крила: грешка", "Wing sensors conflict" },
+		  { "Няма сигнал за скорост", "No speed signal" },
 		} };
 
 		constexpr std::array<Pair, 6> REJECTS = { {

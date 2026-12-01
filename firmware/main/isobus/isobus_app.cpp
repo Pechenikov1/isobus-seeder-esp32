@@ -5,6 +5,7 @@
 #include "../io.hpp"
 #include "../settings.hpp"
 #include "../vt_ids.hpp"
+#include "speed_source.hpp"
 
 #include "isobus/hardware_integration/can_hardware_interface.hpp"
 #include "isobus/hardware_integration/twai_plugin.hpp"
@@ -301,6 +302,9 @@ namespace isobus_app
 
 		// Пряк режим на джойстика: кадрите се приемат винаги, а главният цикъл ги ползва само при настройка „пряк“
 		isobus::CANNetworkManager::CANNetwork.add_global_parameter_group_number_callback(joystick_protocol::PGN, on_joystick_message, nullptr);
+
+		// Скорост на трактора (MSS / GBSD / WBSD / 65256) – за разстоянията на края на нивата
+		speed_source::start();
 
 		// --- Task Controller и диагностика
 		tcLink.start(tcPartner, internalCf, vtPartner, params, softwareVersion, serialNumber);

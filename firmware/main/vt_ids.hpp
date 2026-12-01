@@ -14,6 +14,7 @@ namespace vt_ids
 	constexpr std::uint16_t WORKING_SET = 0;
 	constexpr std::uint16_t MASK_MAIN = 1000;
 	constexpr std::uint16_t MASK_SETTINGS = 1100;
+	constexpr std::uint16_t MASK_SETTINGS2 = 1101;
 	constexpr std::uint16_t MASK_ALARM = 1200;
 	constexpr std::uint16_t SKM_MAIN = 2000;
 	constexpr std::uint16_t KEY_LIFT = 2001;
@@ -25,8 +26,12 @@ namespace vt_ids
 	constexpr std::uint16_t KEY_WINGS_IN = 2007;
 	constexpr std::uint16_t KEY_WINGS_OUT = 2008;
 	constexpr std::uint16_t KEY_SETTINGS = 2009;
+	constexpr std::uint16_t KEY_AUTOHYD = 2010;
 	constexpr std::uint16_t SKM_SETTINGS = 2100;
 	constexpr std::uint16_t KEY_BACK = 2101;
+	constexpr std::uint16_t KEY_PAGE2 = 2102;
+	constexpr std::uint16_t SKM_SETTINGS2 = 2150;
+	constexpr std::uint16_t KEY_PAGE1 = 2151;
 	constexpr std::uint16_t SKM_ALARM = 2200;
 	constexpr std::uint16_t KEY_ACK = 2201;
 	constexpr std::uint16_t FONT_BIG = 3001;
@@ -48,9 +53,9 @@ namespace vt_ids
 	constexpr std::uint16_t STR_MESSAGE = 4010;
 	constexpr std::uint16_t STR_ALARM_TEXT = 4011;
 	constexpr std::uint16_t STR_ALARM_MORE = 4012;
+	constexpr std::uint16_t STR_SPEED = 4013;
 	constexpr std::uint16_t NUM_FAN_RPM = 5001;
 	constexpr std::uint16_t IN_WaitAMs = 6001;
-	constexpr std::uint16_t IN_TurnBMs = 6002;
 	constexpr std::uint16_t IN_LiftMaxMs = 6003;
 	constexpr std::uint16_t IN_LowerMaxMs = 6004;
 	constexpr std::uint16_t IN_WingsMaxMs = 6005;
@@ -65,6 +70,16 @@ namespace vt_ids
 	constexpr std::uint16_t IN_BlockedDelayMs = 6014;
 	constexpr std::uint16_t IN_Language = 6015;
 	constexpr std::uint16_t IN_JoystickMode = 6016;
+	constexpr std::uint16_t IN_AutoHydraulics = 6017;
+	constexpr std::uint16_t IN_LiftDistanceCm = 6018;
+	constexpr std::uint16_t IN_LowerBeforeCm = 6019;
+	constexpr std::uint16_t IN_TcLeadMs = 6020;
+	constexpr std::uint16_t IN_TcOffMs = 6021;
+	constexpr std::uint16_t IN_SeedTravelMs = 6022;
+	constexpr std::uint16_t IN_LowerTimeMs = 6023;
+	constexpr std::uint16_t IN_StopSpeedKmh10 = 6024;
+	constexpr std::uint16_t IN_StopWarnS = 6025;
+	constexpr std::uint16_t IN_SpeedSource = 6026;
 	constexpr std::uint16_t AUX_LIFT = 8001;
 	constexpr std::uint16_t AUX_LOWER = 8002;
 	constexpr std::uint16_t AUX_STOP = 8003;
@@ -97,7 +112,7 @@ namespace vt_ids
 	constexpr std::uint16_t STR_TC_LEN = 16;
 	constexpr std::uint16_t STR_POSITION_LEN = 13;
 	constexpr std::uint16_t STR_WINGS_LEN = 13;
-	constexpr std::uint16_t STR_SEQUENCE_LEN = 13;
+	constexpr std::uint16_t STR_SEQUENCE_LEN = 19;
 	constexpr std::uint16_t STR_SECTION1_LEN = 12;
 	constexpr std::uint16_t STR_SECTION2_LEN = 12;
 	constexpr std::uint16_t STR_HOPPER_LEN = 13;
@@ -105,6 +120,7 @@ namespace vt_ids
 	constexpr std::uint16_t STR_MESSAGE_LEN = 38;
 	constexpr std::uint16_t STR_ALARM_TEXT_LEN = 26;
 	constexpr std::uint16_t STR_ALARM_MORE_LEN = 26;
+	constexpr std::uint16_t STR_SPEED_LEN = 15;
 
 	constexpr std::uint16_t MACHINE_X = 20;
 	constexpr std::uint16_t MACHINE_Y_LOWERED = 84;
@@ -119,22 +135,31 @@ namespace vt_ids
 		std::int32_t vtOffset; ///< стойност във VT = параметър - vtOffset
 	};
 
-	constexpr std::array<SettingField, 16> SETTING_FIELDS = { {
+	constexpr std::array<SettingField, 25> SETTING_FIELDS = { {
 	  { IN_WaitAMs, seeder::ParamId::WaitAMs, 0 },
-	  { IN_TurnBMs, seeder::ParamId::TurnBMs, 0 },
 	  { IN_LiftMaxMs, seeder::ParamId::LiftMaxMs, 0 },
 	  { IN_LowerMaxMs, seeder::ParamId::LowerMaxMs, 0 },
 	  { IN_WingsMaxMs, seeder::ParamId::WingsMaxMs, 0 },
 	  { IN_LowerDelayMs, seeder::ParamId::LowerDelayMs, 0 },
+	  { IN_WingsNeedRaised, seeder::ParamId::WingsNeedRaised, 0 },
 	  { IN_FanMinRpm, seeder::ParamId::FanMinRpm, 0 },
 	  { IN_FanPulsesPerRev, seeder::ParamId::FanPulsesPerRev, 0 },
 	  { IN_FanGraceMs, seeder::ParamId::FanGraceMs, 0 },
-	  { IN_WingsNeedRaised, seeder::ParamId::WingsNeedRaised, 0 },
-	  { IN_WidthMm, seeder::ParamId::WidthMm, 0 },
-	  { IN_OffsetXMm, seeder::ParamId::OffsetXMm, -20000 },
 	  { IN_HopperDelayMs, seeder::ParamId::HopperDelayMs, 0 },
 	  { IN_BlockedDelayMs, seeder::ParamId::BlockedDelayMs, 0 },
 	  { IN_Language, seeder::ParamId::Language, 0 },
 	  { IN_JoystickMode, seeder::ParamId::JoystickMode, 0 },
+	  { IN_AutoHydraulics, seeder::ParamId::AutoHydraulics, 0 },
+	  { IN_LiftDistanceCm, seeder::ParamId::LiftDistanceCm, 0 },
+	  { IN_LowerBeforeCm, seeder::ParamId::LowerBeforeCm, 0 },
+	  { IN_TcLeadMs, seeder::ParamId::TcLeadMs, 0 },
+	  { IN_TcOffMs, seeder::ParamId::TcOffMs, 0 },
+	  { IN_SeedTravelMs, seeder::ParamId::SeedTravelMs, 0 },
+	  { IN_LowerTimeMs, seeder::ParamId::LowerTimeMs, 0 },
+	  { IN_StopSpeedKmh10, seeder::ParamId::StopSpeedKmh10, 0 },
+	  { IN_StopWarnS, seeder::ParamId::StopWarnS, 0 },
+	  { IN_SpeedSource, seeder::ParamId::SpeedSource, 0 },
+	  { IN_WidthMm, seeder::ParamId::WidthMm, 0 },
+	  { IN_OffsetXMm, seeder::ParamId::OffsetXMm, -20000 },
 	} };
 } // namespace vt_ids

@@ -28,6 +28,12 @@ namespace seeder
 		nowCached = nowMs;
 		st.tcConnected = tc.connected;
 		st.fanRpm = in.fanRpm;
+		st.speedKmh = in.speedValid ? in.speedKmh : 0.0f;
+		st.speedValid = in.speedValid;
+		st.speedSource = in.speedValid ? in.speedSource : SpeedSource::None;
+		st.autoHydraulics = (0 != params.get(ParamId::AutoHydraulics));
+		st.lowerTimeMs = learnedLowerTimeMs;
+		update_speed(nowMs);
 
 		// Защита: противоречиви крайни изключватели
 		set_alarm(Alarm::LiftSensorsConflict, in.raised && in.lowered);
@@ -55,11 +61,15 @@ namespace seeder
 		}
 
 		update_motion(nowMs);
+		update_section_lead(nowMs, tc);
 
+		st.liftInCm = -1;
+		st.lowerInCm = -1;
 		if (Mode::Auto == st.mode)
 		{
 			update_sequence(nowMs, tc);
 		}
+		update_pause(nowMs, (Mode::Auto == st.mode) && ((SeqState::WaitLift == st.seq) || (SeqState::WaitLower == st.seq)));
 		motionFinishedOk = false;
 		motionFinishedFault = false;
 
@@ -80,11 +90,10 @@ namespace seeder
 		{
 			case Command::Lift:
 			{
-				if ((Mode::Auto == st.mode) && (SeqState::WaitA == st.seq))
+				if ((Mode::Auto == st.mode) && (SeqState::WaitLift == st.seq))
 				{
-					// 3.3: ръчно „Вдигане“ по време на изчакване А – прескачаме таймера, цикълът продължава
+					// 3.3: ръчно „Вдигане“ по време на изчакването – прескачаме таймера и разстоянието, цикълът продължава
 					st.seq = SeqState::Lifting;
-					lowerAsap = false;
 					request_motion(Motion::Lift, nowMs);
 				}
 				else
@@ -97,7 +106,7 @@ namespace seeder
 
 			case Command::Lower:
 			{
-				if ((Mode::Auto == st.mode) && (SeqState::Turning == st.seq))
+				if ((Mode::Auto == st.mode) && ((SeqState::Turning == st.seq) || (SeqState::WaitLower == st.seq)))
 				{
 					// Водачът спуска по-рано по време на обръщането – това е следващата стъпка на цикъла
 					st.seq = SeqState::Lowering;
@@ -162,7 +171,6 @@ namespace seeder
 				{
 					st.mode = Mode::Auto;
 					st.seq = SeqState::Idle;
-					lowerAsap = false;
 				}
 				else
 				{
@@ -182,6 +190,7 @@ namespace seeder
 			}
 			break;
 
+			case Command::ToggleAutoHydraulics: // настройка – обработва се извън логиката
 			case Command::None:
 			default:
 				break;
@@ -191,7 +200,6 @@ namespace seeder
 	void SeederLogic::abort_sequence()
 	{
 		st.seq = SeqState::Idle;
-		lowerAsap = false;
 	}
 
 	bool SeederLogic::motion_target_reached(Motion m) const
@@ -334,6 +342,13 @@ namespace seeder
 
 		if (motion_target_reached(activeMotion))
 		{
+			if (Motion::Lower == activeMotion)
+			{
+				// Учим колко трае спускането – ползва се за спускане Y преди линията
+				std::uint32_t duration = nowMs - motionStartMs;
+				duration = (duration < 200u) ? 200u : ((duration > 20000u) ? 20000u : duration);
+				learnedLowerTimeMs = duration;
+			}
 			stop_motion();
 			motionFinishedOk = true;
 		}
@@ -347,16 +362,148 @@ namespace seeder
 		}
 	}
 
+	bool SeederLogic::moving_forward() const
+	{
+		const float stopKmh = static_cast<float>(params.get(ParamId::StopSpeedKmh10)) / 10.0f;
+		return in.speedValid && !in.reverse && (in.speedKmh >= stopKmh);
+	}
+
+	float SeederLogic::cm_per_ms() const
+	{
+		// km/h -> cm/ms: 1 km/h = 100000 cm / 3600000 ms = 1/36 cm/ms
+		return moving_forward() ? (in.speedKmh / 36.0f) : 0.0f;
+	}
+
+	void SeederLogic::update_speed(std::uint32_t nowMs)
+	{
+		if (firstUpdate)
+		{
+			firstUpdate = false;
+			lastUpdateMs = nowMs;
+			return;
+		}
+		std::uint32_t dt = nowMs - lastUpdateMs;
+		lastUpdateMs = nowMs;
+		if (dt > 500u)
+		{
+			dt = 500u; // прекъсване на цикъла – не броим скок в разстоянието
+		}
+		odometerCm += static_cast<double>(cm_per_ms()) * dt; // само напред и над прага за „спрян“
+	}
+
+	void SeederLogic::update_section_lead(std::uint32_t nowMs, const TcInput &tc)
+	{
+		const std::uint32_t leadMs = params.ms(ParamId::TcLeadMs);
+		const std::uint32_t seedMs = params.ms(ParamId::SeedTravelMs);
+		for (int i = 0; i < 2; i++)
+		{
+			SectionLead &l = lead[i];
+			const bool on = (Mode::Auto == st.mode) && tc.connected && tc.section[i];
+			if (on && !l.tcPrev)
+			{
+				// Ранното „ВКЛ“: линията е на L ms напред. При движение я превръщаме в разстояние.
+				l.pending = true;
+				l.requestMs = nowMs;
+				l.distanceBased = moving_forward();
+				l.lineOdoCm = odometerCm + static_cast<double>(cm_per_ms()) * leadMs;
+			}
+			if (!on)
+			{
+				l.pending = false; // изключване – веднага (изпреварването при изключване е в DDI 206)
+			}
+			l.tcPrev = on;
+
+			if (l.pending)
+			{
+				bool ready;
+				if (l.distanceBased && in.speedValid)
+				{
+					// съединителят тръгва, когато до линията остава пътят на семето за T_семе
+					const double remaining = l.lineOdoCm - odometerCm;
+					ready = remaining <= static_cast<double>(cm_per_ms()) * seedMs;
+				}
+				else
+				{
+					// без скорост – по време
+					ready = elapsed(nowMs, l.requestMs, (leadMs > seedMs) ? (leadMs - seedMs) : 0u);
+				}
+				if (ready)
+				{
+					l.pending = false;
+				}
+			}
+		}
+	}
+
+	float SeederLogic::distance_to_line_cm(std::uint32_t nowMs) const
+	{
+		float best = -1.0f;
+		for (const SectionLead &l : lead)
+		{
+			if (!l.tcPrev)
+			{
+				continue;
+			}
+			float remaining;
+			if (!l.pending)
+			{
+				remaining = 0.0f; // вече е време за семето – линията е тук
+			}
+			else if (l.distanceBased)
+			{
+				remaining = static_cast<float>(l.lineOdoCm - odometerCm);
+			}
+			else
+			{
+				const std::uint32_t leadMs = params.ms(ParamId::TcLeadMs);
+				const std::uint32_t passed = nowMs - l.requestMs;
+				remaining = (passed >= leadMs) ? 0.0f : cm_per_ms() * static_cast<float>(leadMs - passed);
+			}
+			if (remaining < 0.0f)
+			{
+				remaining = 0.0f;
+			}
+			if ((best < 0.0f) || (remaining < best))
+			{
+				best = remaining;
+			}
+		}
+		return best;
+	}
+
+	void SeederLogic::update_pause(std::uint32_t nowMs, bool waiting)
+	{
+		Pause reason = Pause::None;
+		if (waiting && !moving_forward())
+		{
+			reason = in.speedValid ? Pause::Stopped : Pause::NoSpeed;
+		}
+		if ((Pause::None != reason) && (Pause::None == st.pause))
+		{
+			pauseSinceMs = nowMs;
+		}
+		st.pause = reason;
+		const bool reallyStopped = (Pause::Stopped == reason) && !in.reverse;
+		st.stoppedLong = reallyStopped && elapsed(nowMs, pauseSinceMs, static_cast<std::uint32_t>(params.get(ParamId::StopWarnS)) * 1000u);
+	}
+
 	void SeederLogic::update_sequence(std::uint32_t nowMs, const TcInput &tc)
 	{
 		const bool anyOn = tc.connected && (tc.section[0] || tc.section[1]);
 		const bool allOff = tc.connected && !tc.section[0] && !tc.section[1];
+		const bool idleHydraulics = (Motion::None == activeMotion) && (Motion::None == queuedMotion);
 
 		if (!tc.connected)
 		{
 			// Без TC няма автоматика. Започнато движение довършва до крайния изключвач.
 			st.seq = SeqState::Idle;
-			lowerAsap = false;
+			return;
+		}
+
+		if (!st.autoHydraulics)
+		{
+			// Автохидравликата е изключена: TC управлява само съединителите (само при спусната сеялка)
+			st.seq = (in.lowered && anyOn) ? SeqState::Working : SeqState::Idle;
 			return;
 		}
 
@@ -364,7 +511,7 @@ namespace seeder
 		{
 			case SeqState::Idle:
 			{
-				if (in.lowered && anyOn && (Motion::None == activeMotion) && (Motion::None == queuedMotion))
+				if (in.lowered && anyOn && idleHydraulics)
 				{
 					st.seq = SeqState::Working;
 				}
@@ -375,8 +522,9 @@ namespace seeder
 			{
 				if (allOff)
 				{
-					st.seq = SeqState::WaitA;
+					st.seq = SeqState::WaitLift;
 					seqTimerStartMs = nowMs;
+					liftStartOdoCm = odometerCm;
 				}
 				else if (!in.lowered)
 				{
@@ -385,22 +533,23 @@ namespace seeder
 			}
 			break;
 
-			case SeqState::WaitA:
+			case SeqState::WaitLift:
 			{
+				const float travelled = static_cast<float>(odometerCm - liftStartOdoCm);
+				const float needed = static_cast<float>(params.get(ParamId::LiftDistanceCm));
+				st.liftInCm = static_cast<std::int32_t>((needed > travelled) ? (needed - travelled) : 0.0f);
 				if (anyOn)
 				{
 					st.seq = SeqState::Working;
 				}
-				else if (elapsed(nowMs, seqTimerStartMs, params.ms(ParamId::WaitAMs)))
+				else if (elapsed(nowMs, seqTimerStartMs, params.ms(ParamId::WaitAMs)) && (travelled >= needed) && moving_forward())
 				{
+					// Таймер А (семето в маркучите) И разстояние X, и тракторът се движи
 					st.seq = SeqState::Lifting;
-					lowerAsap = false;
 					request_motion(Motion::Lift, nowMs);
 					if (motionFinishedOk)
 					{
-						// вече е горе
-						st.seq = SeqState::Turning;
-						seqTimerStartMs = nowMs;
+						st.seq = SeqState::Turning; // вече е горе
 					}
 				}
 			}
@@ -408,34 +557,49 @@ namespace seeder
 
 			case SeqState::Lifting:
 			{
-				if (anyOn)
-				{
-					lowerAsap = true;
-				}
 				if (motionFinishedFault)
 				{
 					st.seq = SeqState::Idle;
 				}
-				else if (motionFinishedOk || ((Motion::None == activeMotion) && (Motion::None == queuedMotion) && in.raised))
+				else if (motionFinishedOk || (idleHydraulics && in.raised))
 				{
-					if (lowerAsap)
-					{
-						st.seq = SeqState::Lowering;
-						request_motion(Motion::Lower, nowMs);
-					}
-					else
-					{
-						st.seq = SeqState::Turning;
-						seqTimerStartMs = nowMs;
-					}
+					// TC може да е включил още докато вдигаме (къс край на нивата)
+					st.seq = anyOn ? SeqState::WaitLower : SeqState::Turning;
 				}
 			}
 			break;
 
 			case SeqState::Turning:
 			{
-				if (anyOn || elapsed(nowMs, seqTimerStartMs, params.ms(ParamId::TurnBMs)))
+				if (anyOn)
 				{
+					st.seq = SeqState::WaitLower;
+				}
+			}
+			break;
+
+			case SeqState::WaitLower:
+			{
+				if (!anyOn)
+				{
+					st.seq = SeqState::Turning; // TC се отказа (напр. заден ход)
+					break;
+				}
+				const float toLine = distance_to_line_cm(nowMs);
+				// Сеялката трябва да е долу (и закъснението след „долу“ да е изтекло) Y преди точката,
+				// в която съединителят тръгва (T_семе преди линията):
+				//   d = Y + v * (T_спускане + T_закъснение + T_семе)
+				const float v = cm_per_ms();
+				const float leadTimeMs = static_cast<float>(learnedLowerTimeMs + params.ms(ParamId::LowerDelayMs) + params.ms(ParamId::SeedTravelMs));
+				const float lowerDistance = static_cast<float>(params.get(ParamId::LowerBeforeCm)) + v * leadTimeMs;
+				if (toLine >= 0.0f)
+				{
+					st.lowerInCm = static_cast<std::int32_t>((toLine > lowerDistance) ? (toLine - lowerDistance) : 0.0f);
+				}
+				if (moving_forward() && (toLine >= 0.0f) && (toLine <= lowerDistance))
+				{
+					// Закъсняло спускане: TC е включил твърде късно (малко изпреварване L) – повече от 200 ms път
+					st.lateLowering = (toLine < lowerDistance - v * 200.0f);
 					st.seq = SeqState::Lowering;
 					request_motion(Motion::Lower, nowMs);
 					if (motionFinishedOk)
@@ -452,7 +616,7 @@ namespace seeder
 				{
 					st.seq = SeqState::Idle;
 				}
-				else if (motionFinishedOk || ((Motion::None == activeMotion) && (Motion::None == queuedMotion) && in.lowered))
+				else if (motionFinishedOk || (idleHydraulics && in.lowered))
 				{
 					st.seq = SeqState::Ready;
 				}
@@ -493,7 +657,8 @@ namespace seeder
 			}
 			else
 			{
-				want = tc.connected && tc.section[i] && (SeqState::Working == st.seq);
+				// TC изпраща „ВКЛ“ L ms по-рано – съединителят чака, докато семето трябва да тръгне
+				want = tc.connected && tc.section[i] && (SeqState::Working == st.seq) && !lead[i].pending;
 			}
 			out.clutch[i] = want && allowed;
 		}
@@ -536,6 +701,14 @@ namespace seeder
 		  (in.fanRpm < static_cast<float>(minRpm));
 		set_alarm(Alarm::FanLow, fanLow);
 
+		// Няма скорост, а автохидравликата е включена и работим с TC (над 2 s, за да не реагира на единичен пропуск)
+		const bool needSpeed = (Mode::Auto == st.mode) && st.autoHydraulics && st.tcConnected;
+		if (!(needSpeed && !in.speedValid))
+		{
+			speedMissingSinceMs = nowMs;
+		}
+		set_alarm(Alarm::SpeedMissing, needSpeed && !in.speedValid && elapsed(nowMs, speedMissingSinceMs, 2000u));
+
 		// Таймаутите са „залепени“ до потвърждение
 		st.activeAlarms = (st.activeAlarms & ~(alarm_bit(Alarm::LiftTimeout) | alarm_bit(Alarm::LowerTimeout) |
 		                                       alarm_bit(Alarm::WingsInTimeout) | alarm_bit(Alarm::WingsOutTimeout))) |
@@ -572,18 +745,38 @@ namespace seeder
 				return "Idle";
 			case SeqState::Working:
 				return "Working";
-			case SeqState::WaitA:
-				return "WaitA";
+			case SeqState::WaitLift:
+				return "WaitLift";
 			case SeqState::Lifting:
 				return "Lifting";
 			case SeqState::Turning:
 				return "Turning";
+			case SeqState::WaitLower:
+				return "WaitLower";
 			case SeqState::Lowering:
 				return "Lowering";
 			case SeqState::Ready:
 				return "Ready";
 			default:
 				return "?";
+		}
+	}
+
+	const char *speed_source_name(SpeedSource s)
+	{
+		switch (s)
+		{
+			case SpeedSource::Mss:
+				return "MSS";
+			case SpeedSource::Gbsd:
+				return "GBSD";
+			case SpeedSource::Wbsd:
+				return "WBSD";
+			case SpeedSource::Vehicle65256:
+				return "65256";
+			case SpeedSource::None:
+			default:
+				return "";
 		}
 	}
 

@@ -22,10 +22,13 @@ namespace tc_link
 	/// Създава DDOP за сеялка с 2 секции. Чиста функция – тества се и на компютър.
 	/// widthMm – обща работна ширина, offsetXMm – ботушите спрямо точката на прикачване (назад < 0),
 	/// languageBg – локализация на TC (bg/en, метрични единици).
+	/// turnOnMs / turnOffMs – изпреварване на TC при включване/изключване на секция (DDI 205/206).
 	bool build_ddop(isobus::DeviceDescriptorObjectPool &ddop,
 	                std::uint64_t clientName,
 	                std::int32_t widthMm,
 	                std::int32_t offsetXMm,
+	                std::int32_t turnOnMs,
+	                std::int32_t turnOffMs,
 	                bool languageBg,
 	                const char *softwareVersion,
 	                const char *serialNumber);

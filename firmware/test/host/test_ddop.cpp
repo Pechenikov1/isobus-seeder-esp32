@@ -30,7 +30,7 @@ int main()
 	std::printf("ddop build / serialize / parse\n");
 	isobus::DeviceDescriptorObjectPool ddop;
 	const std::uint64_t name = 0xA00C810000000001ULL;
-	CHECK(tc_link::build_ddop(ddop, name, 6000, -1500, true, "0.1.0", "AABBCCDDEEFF"));
+	CHECK(tc_link::build_ddop(ddop, name, 6000, -1500, 5000, 300, true, "0.5.0", "AABBCCDDEEFF"));
 	std::vector<std::uint8_t> binary;
 	CHECK(ddop.generate_binary_object_pool(binary));
 	std::printf("  DDOP: %u objects, %zu bytes\n", static_cast<unsigned>(ddop.size()), binary.size());
@@ -77,6 +77,28 @@ int main()
 		}
 	}
 	CHECK(2 == sections);
+
+	// Изпреварване на TC (DDI 205/206) на работния орган
+	int leadProps = 0;
+	for (std::uint16_t i = 0; i < parsed.size(); i++)
+	{
+		auto obj = parsed.get_object_by_index(i);
+		if (ObjectTypes::DeviceProperty == obj->get_object_type())
+		{
+			auto prop = std::static_pointer_cast<DevicePropertyObject>(obj);
+			if (static_cast<std::uint16_t>(isobus::DataDescriptionIndex::SCSetpointTurnOnTime) == prop->get_ddi())
+			{
+				CHECK(5000 == prop->get_value());
+				leadProps++;
+			}
+			if (static_cast<std::uint16_t>(isobus::DataDescriptionIndex::SCSetpointTurnOffTime) == prop->get_ddi())
+			{
+				CHECK(300 == prop->get_value());
+				leadProps++;
+			}
+		}
+	}
+	CHECK(2 == leadProps);
 
 	std::printf("condensed work state\n");
 	const bool both[2] = { true, false };
