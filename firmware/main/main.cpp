@@ -25,6 +25,7 @@ namespace
 	constexpr std::uint32_t CONTROL_PERIOD_MS = 20;
 	constexpr std::uint32_t VT_REFRESH_MS = 100;
 	constexpr std::uint32_t CAN_CHECK_MS = 1000;
+	constexpr std::uint32_t STATUS_LOG_MS = 5000;
 	constexpr int MAX_COMMANDS_PER_CYCLE = 2; ///< логиката приема до 2 команди на цикъл
 
 	seeder::Params params;
@@ -52,6 +53,7 @@ namespace
 		bool vtWasConnected = false;
 		std::uint32_t lastVtRefreshMs = 0;
 		std::uint32_t lastCanCheckMs = 0;
+		std::uint32_t lastStatusLogMs = 0;
 		seeder::SeqState lastSeq = seeder::SeqState::Idle;
 		seeder::Pause lastPause = seeder::Pause::None;
 		bool lastLateLowering = false;
@@ -233,6 +235,26 @@ namespace
 				lastCanCheckMs = now;
 				isobus_app::check_can_bus();
 				speed_source::log_diagnostics(now, speedNow);
+			}
+
+			// Кратък статус в лога (за стенд/поле): връзки, скорост, режим, цикъл, разстояния
+			if ((now - lastStatusLogMs) >= STATUS_LOG_MS)
+			{
+				lastStatusLogMs = now;
+				ESP_LOGI(TAG,
+				         "Статус: VT=%d TC=%d секции TC=%d%d скорост=%s %.1f km/h%s режим=%s авто-хидр=%d цикъл=%s вдигане след=%ld cm спускане след=%ld cm",
+				         vtConnected ? 1 : 0,
+				         tcInput.connected ? 1 : 0,
+				         tcInput.section[0] ? 1 : 0,
+				         tcInput.section[1] ? 1 : 0,
+				         inputs.speedValid ? seeder::speed_source_name(inputs.speedSource) : "няма",
+				         static_cast<double>(inputs.speedKmh),
+				         inputs.reverse ? " назад" : "",
+				         (seeder::Mode::Auto == status.mode) ? "АВТО" : "РЪЧЕН",
+				         status.autoHydraulics ? 1 : 0,
+				         seeder::seq_state_name(status.seq),
+				         static_cast<long>(status.liftInCm),
+				         static_cast<long>(status.lowerInCm));
 			}
 
 			io::update_led(now, 0 != status.activeAlarms);

@@ -27,3 +27,5 @@ fp-info-cache
 .history/
 _autosave-*
 *.bak
+tools/bench_speed_sim/build/
+tools/bench_speed_sim/sdkconfig
