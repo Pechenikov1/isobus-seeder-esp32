@@ -41,6 +41,7 @@ namespace vt_ids
 	constexpr std::uint16_t FONT_KEY = 3005;
 	constexpr std::uint16_t FONT_INPUT = 3006;
 	constexpr std::uint16_t FONT_TITLE = 3007;
+	constexpr std::uint16_t FONT_KEY_AUTOHYD = 3008;
 	constexpr std::uint16_t STR_MODE = 4001;
 	constexpr std::uint16_t STR_TC = 4002;
 	constexpr std::uint16_t STR_POSITION = 4003;
@@ -127,6 +128,7 @@ namespace vt_ids
 	constexpr std::uint16_t MACHINE_Y_MIDDLE = 74;
 	constexpr std::uint16_t MACHINE_Y_RAISED = 64;
 	constexpr std::uint16_t COLOUR_HOPPER = 68;
+	constexpr std::uint16_t FONT_SIZE_KEY = 2;
 
 	struct SettingField
 	{

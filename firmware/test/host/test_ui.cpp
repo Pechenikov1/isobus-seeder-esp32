@@ -87,6 +87,17 @@ namespace
 			sends++;
 			return online;
 		}
+		bool change_font_colour(std::uint16_t id, std::uint8_t colour, std::uint8_t size, std::uint8_t type) override
+		{
+			fontColours[id] = colour;
+			fontSizes[id] = size;
+			fontTypes[id] = type;
+			sends++;
+			return online;
+		}
+		std::map<std::uint16_t, std::uint8_t> fontColours;
+		std::map<std::uint16_t, std::uint8_t> fontSizes;
+		std::map<std::uint16_t, std::uint8_t> fontTypes;
 		struct Position
 		{
 			std::uint16_t parent;
@@ -457,6 +468,9 @@ namespace
 		screen.refresh(in, sink);
 		CHECK(sink.strings[vt_ids::STR_SPEED] == texts::to_vt(L, "--- км/ч", vt_ids::STR_SPEED_LEN));
 		CHECK(sink.colours[vt_ids::KEY_AUTOHYD] == ui::COLOUR_GREY);
+		CHECK(sink.fontColours[vt_ids::FONT_KEY_AUTOHYD] == ui::COLOUR_WHITE);
+		CHECK(sink.fontSizes[vt_ids::FONT_KEY_AUTOHYD] == vt_ids::FONT_SIZE_KEY);
+		CHECK(sink.fontTypes[vt_ids::FONT_KEY_AUTOHYD] == 5); // кирилица
 
 		in.status.mode = seeder::Mode::Auto;
 		in.status.autoHydraulics = true;
@@ -468,6 +482,7 @@ namespace
 		screen.refresh(in, sink);
 		CHECK(sink.strings[vt_ids::STR_SPEED] == texts::to_vt(L, "8.5 км/ч MSS", vt_ids::STR_SPEED_LEN));
 		CHECK(sink.colours[vt_ids::KEY_AUTOHYD] == ui::COLOUR_LIME);
+		CHECK(sink.fontColours[vt_ids::FONT_KEY_AUTOHYD] == ui::COLOUR_BLACK); // черен надпис върху светлия фон
 		CHECK(sink.strings[vt_ids::STR_SEQUENCE] == texts::to_vt(L, "ВДИГАНЕ СЛЕД 1.8м", vt_ids::STR_SEQUENCE_LEN));
 
 		in.status.liftInCm = 0; // разстоянието е изминато, чака Таймер А
@@ -499,6 +514,7 @@ namespace
 		screen.refresh(in, sink);
 		CHECK(sink.strings[vt_ids::STR_SEQUENCE] == texts::to_vt(L, "САМО СЕКЦИИ", vt_ids::STR_SEQUENCE_LEN));
 		CHECK(sink.colours[vt_ids::KEY_AUTOHYD] == ui::COLOUR_GREY);
+		CHECK(sink.fontColours[vt_ids::FONT_KEY_AUTOHYD] == ui::COLOUR_WHITE);
 
 		// бутонът и отметката
 		CHECK(screen.on_soft_key(vt_ids::KEY_AUTOHYD, sink) == seeder::Command::ToggleAutoHydraulics);

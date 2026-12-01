@@ -128,6 +128,11 @@ namespace isobus_app
 				return vt_connected() &&
 				  vtClient->send_change_child_position(objectId, parentId, static_cast<std::uint16_t>(x), static_cast<std::uint16_t>(y), true);
 			}
+			bool change_font_colour(std::uint16_t fontId, std::uint8_t colour, std::uint8_t size, std::uint8_t type) override
+			{
+				return vt_connected() &&
+				  vtClient->send_change_font_attributes(fontId, colour, static_cast<isobus::VirtualTerminalClient::FontSize>(size), type, 0);
+			}
 		};
 		VtSink vtSinkInstance;
 

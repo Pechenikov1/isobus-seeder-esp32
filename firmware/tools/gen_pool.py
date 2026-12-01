@@ -90,6 +90,7 @@ FONT_BIG_BLACK = oid("FONT_BIG_BLACK", 3004)  # 16x24 черен (върху ц�
 FONT_KEY = oid("FONT_KEY", 3005)  # 8x12 бял (бутони)
 FONT_INPUT = oid("FONT_INPUT", 3006)  # 12x16 черен (полета за въвеждане)
 FONT_TITLE = oid("FONT_TITLE", 3007)  # 16x24 жълт
+FONT_KEY_AUTOHYD = oid("FONT_KEY_AUTOHYD", 3008)  # 8x12 за бутона АВТО ХИДРАВЛ. (бял/черен според фона)
 
 # Стрингове, които се сменят по време на работа (име, номер, дължина в знаци)
 DYN_STRINGS = [
@@ -141,6 +142,7 @@ GFX_CONSTANTS = {
     "MACHINE_Y_MIDDLE": 74,
     "MACHINE_Y_RAISED": 64,
     "COLOUR_HOPPER": HOPPER_BLUE,
+    "FONT_SIZE_KEY": F8x12,
 }
 
 # ---------------------------------------------------------------- параметрите (четат се от params.hpp)
@@ -420,7 +422,7 @@ class Pool:
         return self.add(object_id, data)
 
     def label(self, text, font_id, width=None, height=None, bg=BLACK, transparent=True, justification=0):
-        fw, fh = {FONT_BIG: (16, 24), FONT_MED: (12, 16), FONT_SMALL: (8, 12), FONT_KEY: (8, 12), FONT_TITLE: (16, 24),
+        fw, fh = {FONT_BIG: (16, 24), FONT_MED: (12, 16), FONT_SMALL: (8, 12), FONT_KEY: (8, 12), FONT_KEY_AUTOHYD: (8, 12), FONT_TITLE: (16, 24),
                   FONT_BIG_BLACK: (16, 24), FONT_INPUT: (12, 16)}[font_id]
         n = len(self.enc(text))
         width = width or max(fw, n * fw)
@@ -515,6 +517,7 @@ def build(lang, params):
     p.font(FONT_KEY, WHITE, F8x12)
     p.font(FONT_INPUT, BLACK, F12x16)
     p.font(FONT_TITLE, YELLOW, F16x24)
+    p.font(FONT_KEY_AUTOHYD, WHITE, F8x12)
 
     # --- бутони (софтуерни клавиши)
     def make_key(name, code):
@@ -523,7 +526,8 @@ def build(lang, params):
         total_h = len(lines) * 14
         y0 = (KEY_PX - total_h) // 2
         for i, line in enumerate(lines):
-            sid = p.string(p.new_id(), KEY_PX, 12, BLACK, FONT_KEY, line, transparent=True, justification=1)
+            font = FONT_KEY_AUTOHYD if name == "KEY_AUTOHYD" else FONT_KEY
+            sid = p.string(p.new_id(), KEY_PX, 12, BLACK, font, line, transparent=True, justification=1)
             kids.append((sid, 0, y0 + i * 14))
         p.key(IDS[name], KEY_BG.get(name, GREY), code, kids)
 

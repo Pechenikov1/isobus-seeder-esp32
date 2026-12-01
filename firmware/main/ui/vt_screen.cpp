@@ -54,6 +54,7 @@ namespace ui
 		sentLines.clear();
 		sentVisible.clear();
 		sentPositions.clear();
+		sentFontColours.clear();
 		activeMask = 0;
 		if (0 == wantedMask)
 		{
@@ -130,6 +131,16 @@ namespace ui
 		if (((it == sentPositions.end()) || (it->second != packed)) && sink.move_child(id, parent, x, y))
 		{
 			sentPositions[id] = packed;
+		}
+	}
+
+	void VtScreen::put_font_colour(Sink &sink, std::uint16_t fontId, std::uint8_t colour, std::uint8_t size)
+	{
+		const std::uint8_t type = (texts::Lang::Bg == language) ? 5 : 0; // кодовата таблица на пула
+		auto it = sentFontColours.find(fontId);
+		if (((it == sentFontColours.end()) || (it->second != colour)) && sink.change_font_colour(fontId, colour, size, type))
+		{
+			sentFontColours[fontId] = colour;
 		}
 	}
 
@@ -330,6 +341,8 @@ namespace ui
 
 		// --- бутон „АВТО ХИДРАВЛИКА“: зелен, когато е включена
 		put_background(sink, vt_ids::KEY_AUTOHYD, st.autoHydraulics ? COLOUR_LIME : COLOUR_GREY);
+		// надписът: черен върху светлия фон, бял върху сивия
+		put_font_colour(sink, vt_ids::FONT_KEY_AUTOHYD, st.autoHydraulics ? COLOUR_BLACK : COLOUR_WHITE, static_cast<std::uint8_t>(vt_ids::FONT_SIZE_KEY));
 
 		// --- секции: зелено = работи, жълто = поискана, но блокирана, сиво = изключена
 		const std::uint16_t sectionIds[2] = { vt_ids::STR_SECTION1, vt_ids::STR_SECTION2 };
