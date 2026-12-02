@@ -1,0 +1,43 @@
+﻿Позиции;Брой;Стойност;Описание;Отпечатък (footprint);Монтаж
+C1;1;220uF/50V;Електролитен кондензатор SMD, вход 12 V (≥50 V);CP_Elec_10x10.5;SMD
+C2;1;100nF/100V;Керамичен кондензатор X7R 100 V;C_1206_3216Metric_Pad1.33x1.80mm_HandSolder;SMD
+C3;1;220uF/16V;Електролитен кондензатор SMD, изход 5 V (Low ESR);CP_Elec_8x10;SMD
+C4, C6, C11, C12, C13, C14, C15, C16, C17, C18, C19, C20, C21, C22, C23, C24, C28, C29, C30;19;100nF;Керамичен кондензатор X7R ≥25 V (блокиращ);C_1206_3216Metric_Pad1.33x1.80mm_HandSolder;SMD
+C5, C26;2;10uF;Керамичен кондензатор X7R ≥16 V;C_1206_3216Metric_Pad1.33x1.80mm_HandSolder;SMD
+C9;1;1uF;Керамичен кондензатор (EN закъснение);C_1206_3216Metric_Pad1.33x1.80mm_HandSolder;SMD
+C25;1;47uF/16V;Електролитен кондензатор SMD, +5V драйвери;CP_Elec_6.3x7.7;SMD
+C27;1;100uF/10V;Електролитен кондензатор SMD, изход 3,3 V;CP_Elec_6.3x7.7;SMD
+D1, D3, D11, D12, D13, D14, D15, D16, D17, D18;10;SS56;Шотки диод 5 A/60 V (защита от обратна поляр., свободен ход, LM2596);D_SMC_Handsoldering;SMD
+D2;1;1.5SMC36A;TVS диод 1500 W, 36 V еднопосочен;D_SMC_Handsoldering;SMD
+D4;1;PWR green;Светодиод зелен 1206 (захранване);LED_1206_3216Metric_Pad1.42x1.75mm_HandSolder;SMD
+D6;1;STATUS green;Светодиод зелен 1206 (статус, GPIO48);LED_1206_3216Metric_Pad1.42x1.75mm_HandSolder;SMD
+D7;1;NUP2105LT1G;TVS защита на CAN-H/CAN-L (onsemi, LCSC C14486), до клемата J9;SOT-23;SMD
+D21, D22, D23, D24, D25, D26, D27, D28;8;red;Светодиод червен 1206 (индикация изход);LED_1206_3216Metric_Pad1.42x1.75mm_HandSolder;SMD
+F1;1;1A;Държач за мини автомобилен предпазител + предпазител 1 A;Fuseholder_Blade_Mini_Keystone_3568;THT
+H1, H2, H3, H4;4;M3;Монтажен отвор M3 (без компонент);MountingHole_3.2mm_M3_Pad_Via;не (отвор)
+J1;1;12V IN;Клемен блок 2P 5,08 mm (Phoenix MKDS 3/2);TerminalBlock_Phoenix_MKDS-3-2-5.08_1x02_P5.08mm_Horizontal;THT
+J5;1;EXP;Пинов рейка 1x5 2,54 mm (разширение);PinHeader_1x05_P2.54mm_Vertical;THT
+J6;1;IN1-IN5;Клемен блок 6P 5,08 mm (входове);TerminalBlock_Phoenix_MKDS-1,5-6-5.08_1x06_P5.08mm_Horizontal;THT
+J7;1;IN6-IN10;Клемен блок 6P 5,08 mm (входове);TerminalBlock_Phoenix_MKDS-1,5-6-5.08_1x06_P5.08mm_Horizontal;THT
+J8;1;UART;Пинов рейка 1x6 2,54 mm (UART за външен CH340);PinHeader_1x06_P2.54mm_Vertical;THT
+J9;1;CAN BUS;Клемен блок 3P 5,08 mm (CANH/CANL/GND);TerminalBlock_Phoenix_MKDS-1,5-3-5.08_1x03_P5.08mm_Horizontal;THT
+J11, J12, J13, J14, J15, J16, J17, J18;8;SOL1…SOL8;Клемен блок 2P 5,08 mm – изходи соленоиди SOL1…SOL8;TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal;THT
+JP1;1;TERM;Пинов рейка 1x2 + джъмпер (терминиране CAN 120 Ω);PinHeader_1x02_P2.54mm_Vertical;THT
+L1;1;33uH/3A SRR1260;Силов дросел 33 µH ≥3 A (Bourns SRR1260-330M);L_Bourns_SRR1260;SMD
+Q1, Q2, Q3, Q4, Q5, Q6, Q7, Q8;8;IRLZ44NS;N-MOSFET logic level, D2PAK;TO-263-2;SMD
+Q9, Q10;2;MMBT3904;NPN транзистор SOT-23 (авто-ресет);SOT-23;SMD
+R1;1;1k;Резистор 1206;R_1206_3216Metric_Pad1.30x1.75mm_HandSolder;SMD
+R2, R3, R4, R5, R21, R22, R23, R24, R25, R26, R27, R28, R51, R52, R53, R54, R55, R56, R57, R58, R59, R60, R71, R72, R73, R74, R75, R76, R77, R78;30;10k;Резистор 1206 (pull-up/pull-down);R_1206_3216Metric_Pad1.30x1.75mm_HandSolder;SMD
+R6;1;470;Резистор 1206 (статус LED);R_1206_3216Metric_Pad1.30x1.75mm_HandSolder;SMD
+R7;1;120;Резистор 1206 (CAN терминиране);R_1206_3216Metric_Pad1.30x1.75mm_HandSolder;SMD
+R11, R12, R13, R14, R15, R16, R17, R18;8;22;Резистор 1206 (гейт);R_1206_3216Metric_Pad1.30x1.75mm_HandSolder;SMD
+R31, R32, R33, R34, R35, R36, R37, R38;8;4.7k;Резистор 1206 (LED);R_1206_3216Metric_Pad1.30x1.75mm_HandSolder;SMD
+R41, R42, R43, R44, R45, R46, R47, R48, R49, R50;10;2.2k 2512;Резистор 2512 1 W (ток оптрон ~5,5 mA при 14 V);R_2512_6332Metric_Pad1.40x3.35mm_HandSolder;SMD
+SW1;1;RESET;Бутон тактов 6x6 SMD (RESET/EN);SW_SPST_PTS645Sx43SMTR92;SMD
+SW2;1;BOOT;Бутон тактов 6x6 SMD (BOOT/IO0);SW_SPST_PTS645Sx43SMTR92;SMD
+U1;1;ESP32-S3-WROOM-1-N16R8;Модул ESP32-S3-WROOM-1-N16R8 (16 MB Flash, 8 MB PSRAM);ESP32-S3-WROOM-1;SMD
+U2;1;LM2596S-5.0;Импулсен регулатор 5 V/3 A, TO-263-5;TO-263-5_TabPin3;SMD
+U3;1;AMS1117-3.3;Линеен регулатор 3,3 V/1 A, SOT-223;SOT-223-3_TabPin2;SMD
+U4;1;MCP2562-E/SN;CAN трансивър MCP2562 (VIO 3,3 V);SOIC-8_3.9x4.9mm_P1.27mm;SMD
+U5, U6, U7, U8;4;TC4427EOA;MOSFET драйвер 2x 1,5 A, SOIC-8;SOIC-8_3.9x4.9mm_P1.27mm;SMD
+U11, U12, U13, U14, U15, U16, U17, U18, U19, U20;10;PC817 SMD;Оптрон PC817 SMD (SMD-4, широк);SMDIP-4_W9.53mm;SMD
