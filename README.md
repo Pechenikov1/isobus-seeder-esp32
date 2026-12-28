@@ -9,17 +9,19 @@
 |---|---|
 | [`firmware/`](firmware) | Фърмуер (ESP-IDF 5.x, C++) – виж [firmware/README.md](firmware/README.md) |
 | [`firmware/docs/concept_bg.md`](firmware/docs/concept_bg.md) | Концепция и логика на управление |
-| [`AUX-N_joystick/`](AUX-N_joystick) | AUX-N джойстик за кабината – отделен фърмуер за THT платката, 10 бутона – виж [AUX-N_joystick/README.md](AUX-N_joystick/README.md) |
+| [`AUX-N_joystick/`](AUX-N_joystick) | AUX-N джойстик за кабината – отделен фърмуер, 10 бутона (платка AUX-N WROOM-1 или THT) – виж [AUX-N_joystick/README.md](AUX-N_joystick/README.md) |
 | [`hardware/SMD_ESP32S3_N16R8/`](hardware/SMD_ESP32S3_N16R8) | Платка с ESP32-S3-WROOM-1-N16R8, MCP2562, SMD елементи – rev A (поръчана) – KiCad, Gerber, BOM, JLCPCB, шаблон за паста |
 | [`hardware/SMD_ESP32S3_N16R8_rev_B/`](hardware/SMD_ESP32S3_N16R8_rev_B) | Същата платка, rev B: + D7 NUP2105L (TVS защита на CAN-H/CAN-L) – KiCad, Gerber, BOM, JLCPCB, шаблон за паста |
+| [`hardware/AUX-N_Joystick_WROOM1/`](hardware/AUX-N_Joystick_WROOM1) | Малка платка за джойстика: ESP32-S3-WROOM-1, 10 входа, SN65HVD230, JST XH – rev A (непроизвеждана) – KiCad, Gerber, BOM |
 | [`hardware/THT_ESP32S3_DevKit/`](hardware/THT_ESP32S3_DevKit) | Платка за развойна ESP32-S3 (44 пина), THT елементи, CAN модул SN65HVD230 – KiCad, Gerber, BOM |
 
 ![SMD платка](hardware/SMD_ESP32S3_N16R8/Tractor_Controller_SMD_3D.png)
 
 ## Състояние
 
-* Фърмуер **0.1.0** – компилира се с ESP-IDF 5.4, стартира на ESP32-S3 N16R8, VT пулът се зарежда в терминал.
-* AUX-N: сеялката има 9 AUX функции (от 0.2.0), джойстикът е в `AUX-N_joystick/`.
+* Сеялка: **0.4.7-beta** – край на нивата по разстояние; чака полеви тест.
+* AUX-N джойстик: **0.2.0-beta** – с AgIsoVirtualTerminal работи в директен режим (проба на маса); предстои проба с GFX-750.
+* Готовите файлове за качване са в [Releases](https://github.com/Pechenikov1/isobus-seeder-esp32/releases).
 * Предстои: проба с реални датчици и хидравлика, задаване на AUX-N на GFX-750, брояч на площ, Wi-Fi/OTA.
 
 ## Бърз старт (фърмуер)
