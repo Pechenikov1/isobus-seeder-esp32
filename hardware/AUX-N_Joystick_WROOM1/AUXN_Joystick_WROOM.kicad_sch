@@ -6,7 +6,7 @@
 	(title_block
 		(title "AUX-N Joystick (ESP32-S3-WROOM-1)")
 		(date "2026-12-28")
-		(rev "A")
+		(rev "B")
 		(company "Pechenikov")
 		(comment 1 "ISOBUS AUX-N joystick controller, 12 V, 10 inputs, JST XH")
 	)
@@ -7939,7 +7939,7 @@
 		)
 		(uuid "2fffc476-f06f-4636-8320-081b580e9892")
 	)
-	(label "IN1"
+	(label "BTN1"
 		(at 38.1 170.18 0)
 		(effects
 			(font
@@ -7959,7 +7959,7 @@
 		)
 		(uuid "7b84900a-2ac1-4e68-a975-dc67b46061c7")
 	)
-	(label "IN6"
+	(label "BTN6"
 		(at 76.2 170.18 0)
 		(effects
 			(font
@@ -7979,7 +7979,7 @@
 		)
 		(uuid "df75639d-b228-4c58-aec8-b1e4f3ecb1e1")
 	)
-	(label "IN2"
+	(label "BTN2"
 		(at 38.1 172.72 0)
 		(effects
 			(font
@@ -7999,7 +7999,7 @@
 		)
 		(uuid "cad266a3-ee1c-464c-9c03-ecc15a837cd1")
 	)
-	(label "IN7"
+	(label "BTN7"
 		(at 76.2 172.72 0)
 		(effects
 			(font
@@ -8019,7 +8019,7 @@
 		)
 		(uuid "34342a86-cdc7-45d6-b7e0-5a1d53099db7")
 	)
-	(label "IN3"
+	(label "BTN3"
 		(at 38.1 175.26 0)
 		(effects
 			(font
@@ -8039,7 +8039,7 @@
 		)
 		(uuid "e78137c6-6749-41d1-b5df-3d92352b1e38")
 	)
-	(label "IN8"
+	(label "BTN8"
 		(at 76.2 175.26 0)
 		(effects
 			(font
@@ -8059,7 +8059,7 @@
 		)
 		(uuid "5a5328f7-3f1c-4001-a14f-036aad802aab")
 	)
-	(label "IN4"
+	(label "BTN4"
 		(at 38.1 177.8 0)
 		(effects
 			(font
@@ -8079,7 +8079,7 @@
 		)
 		(uuid "474059d8-62c2-4705-9311-a521f909361f")
 	)
-	(label "IN9"
+	(label "BTN9"
 		(at 76.2 177.8 0)
 		(effects
 			(font
@@ -8099,7 +8099,7 @@
 		)
 		(uuid "81845ca7-cf31-4389-8283-be4e1f3a36f8")
 	)
-	(label "IN5"
+	(label "BTN5"
 		(at 38.1 180.34 0)
 		(effects
 			(font
@@ -8119,7 +8119,7 @@
 		)
 		(uuid "af7dc057-ec5e-4eb5-9347-f30d7a780c7b")
 	)
-	(label "IN10"
+	(label "BTN10"
 		(at 76.2 180.34 0)
 		(effects
 			(font
@@ -8297,7 +8297,7 @@
 				)
 			)
 		)
-		(property "Value" "10k"
+		(property "Value" "1k"
 			(at 137.16 111.76 90)
 			(effects
 				(font
@@ -8412,7 +8412,7 @@
 		)
 		(uuid "46045caa-e41e-4885-a483-c8a1f6cf760b")
 	)
-	(label "IN1"
+	(label "BTN1"
 		(at 137.16 120.65 0)
 		(effects
 			(font
@@ -8438,7 +8438,7 @@
 				)
 			)
 		)
-		(property "Value" "10k"
+		(property "Value" "1k"
 			(at 149.86 111.76 90)
 			(effects
 				(font
@@ -8553,7 +8553,7 @@
 		)
 		(uuid "87888b0c-60a8-47ff-933e-3eb87c970173")
 	)
-	(label "IN2"
+	(label "BTN2"
 		(at 149.86 120.65 0)
 		(effects
 			(font
@@ -8579,7 +8579,7 @@
 				)
 			)
 		)
-		(property "Value" "10k"
+		(property "Value" "1k"
 			(at 162.56 111.76 90)
 			(effects
 				(font
@@ -8694,7 +8694,7 @@
 		)
 		(uuid "980ce57b-e938-433c-8c6e-0d333ebc219d")
 	)
-	(label "IN3"
+	(label "BTN3"
 		(at 162.56 120.65 0)
 		(effects
 			(font
@@ -8720,7 +8720,7 @@
 				)
 			)
 		)
-		(property "Value" "10k"
+		(property "Value" "1k"
 			(at 175.26 111.76 90)
 			(effects
 				(font
@@ -8835,7 +8835,7 @@
 		)
 		(uuid "96b55e6b-7348-4522-a9d5-976bccf497fa")
 	)
-	(label "IN4"
+	(label "BTN4"
 		(at 175.26 120.65 0)
 		(effects
 			(font
@@ -8861,7 +8861,7 @@
 				)
 			)
 		)
-		(property "Value" "10k"
+		(property "Value" "1k"
 			(at 187.96 111.76 90)
 			(effects
 				(font
@@ -8976,7 +8976,7 @@
 		)
 		(uuid "d3ebaa21-89e3-4b2d-b29c-e627bf4bb6d9")
 	)
-	(label "IN5"
+	(label "BTN5"
 		(at 187.96 120.65 0)
 		(effects
 			(font
@@ -9002,7 +9002,7 @@
 				)
 			)
 		)
-		(property "Value" "10k"
+		(property "Value" "1k"
 			(at 200.66 111.76 90)
 			(effects
 				(font
@@ -9117,7 +9117,7 @@
 		)
 		(uuid "58dc9675-05a7-40da-b7c2-9fd01d7255f2")
 	)
-	(label "IN6"
+	(label "BTN6"
 		(at 200.66 120.65 0)
 		(effects
 			(font
@@ -9143,7 +9143,7 @@
 				)
 			)
 		)
-		(property "Value" "10k"
+		(property "Value" "1k"
 			(at 213.36 111.76 90)
 			(effects
 				(font
@@ -9258,7 +9258,7 @@
 		)
 		(uuid "03f78511-c888-446a-a2a1-2082f2590d35")
 	)
-	(label "IN7"
+	(label "BTN7"
 		(at 213.36 120.65 0)
 		(effects
 			(font
@@ -9284,7 +9284,7 @@
 				)
 			)
 		)
-		(property "Value" "10k"
+		(property "Value" "1k"
 			(at 226.06 111.76 90)
 			(effects
 				(font
@@ -9399,7 +9399,7 @@
 		)
 		(uuid "1850e041-4a82-4109-a6b0-affa8442336e")
 	)
-	(label "IN8"
+	(label "BTN8"
 		(at 226.06 120.65 0)
 		(effects
 			(font
@@ -9425,7 +9425,7 @@
 				)
 			)
 		)
-		(property "Value" "10k"
+		(property "Value" "1k"
 			(at 238.76 111.76 90)
 			(effects
 				(font
@@ -9540,7 +9540,7 @@
 		)
 		(uuid "8df0cf32-7956-4e0a-a170-1cf218a667a8")
 	)
-	(label "IN9"
+	(label "BTN9"
 		(at 238.76 120.65 0)
 		(effects
 			(font
@@ -9566,7 +9566,7 @@
 				)
 			)
 		)
-		(property "Value" "10k"
+		(property "Value" "1k"
 			(at 251.46 111.76 90)
 			(effects
 				(font
@@ -9681,7 +9681,7 @@
 		)
 		(uuid "c59134dd-936e-4739-93b3-a34e92b75aec")
 	)
-	(label "IN10"
+	(label "BTN10"
 		(at 251.46 120.65 0)
 		(effects
 			(font
@@ -9691,7 +9691,7 @@
 		)
 		(uuid "015fe29e-119e-4fa9-b921-e700aa1d7a2b")
 	)
-	(text "Входове: pull-up 10k към 3.3 V (бутонът дава маса; debounce във фърмуера)"
+	(text "Входове: 1k към 3.3 V (3.3 mA през бутона) + 1k към GPIO (защита)"
 		(at 134.62 99.06 0)
 		(effects
 			(font
@@ -9760,5 +9760,905 @@
 				)
 			)
 		)
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 137.16 127.0 0)
+		(unit 1)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "290e6eac-a785-48c3-af8f-bc555001770c")
+		(property "Reference" "R21"
+			(at 139.192 127.0 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "1k"
+			(at 137.16 127.0 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_1206_3216Metric_Pad1.30x1.75mm_HandSolder"
+			(at 135.382 127.0 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+			(hide yes)
+		)
+		(property "Datasheet" ""
+			(at 137.16 127.0 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+			(hide yes)
+		)
+		(property "Description" "Resistor"
+			(at 137.16 127.0 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+			(hide yes)
+		)
+		(instances
+			(project ""
+				(path "/97c20491-50e8-4a03-a93d-6407cc3ba9a0"
+					(reference "R21")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 137.16 120.65) (xy 137.16 123.19)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "862d3535-993e-442c-ae6a-aa954c075472")
+	)
+	(wire
+		(pts
+			(xy 137.16 130.81) (xy 137.16 135.89)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "ccc5f1be-986b-41e1-9e88-0d716e085d0d")
+	)
+	(label "IN1"
+		(at 137.16 135.89 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "ae231a67-2223-43dd-acf9-31dc189bc6db")
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 149.86 127.0 0)
+		(unit 1)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "c3eead37-5123-42fd-af1d-e2d92d36891e")
+		(property "Reference" "R22"
+			(at 151.892 127.0 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "1k"
+			(at 149.86 127.0 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_1206_3216Metric_Pad1.30x1.75mm_HandSolder"
+			(at 148.082 127.0 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+			(hide yes)
+		)
+		(property "Datasheet" ""
+			(at 149.86 127.0 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+			(hide yes)
+		)
+		(property "Description" "Resistor"
+			(at 149.86 127.0 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+			(hide yes)
+		)
+		(instances
+			(project ""
+				(path "/97c20491-50e8-4a03-a93d-6407cc3ba9a0"
+					(reference "R22")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 149.86 120.65) (xy 149.86 123.19)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "45f91373-e0ca-4520-b24c-46c02fe0d7b7")
+	)
+	(wire
+		(pts
+			(xy 149.86 130.81) (xy 149.86 135.89)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "da6aba75-af28-4141-8abf-8938a8a79ce6")
+	)
+	(label "IN2"
+		(at 149.86 135.89 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "8e9edc89-3d10-4824-b221-549471e8d7f8")
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 162.56 127.0 0)
+		(unit 1)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "56db7a5d-6216-4aa5-8a9a-e78062b18a7f")
+		(property "Reference" "R23"
+			(at 164.592 127.0 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "1k"
+			(at 162.56 127.0 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_1206_3216Metric_Pad1.30x1.75mm_HandSolder"
+			(at 160.782 127.0 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+			(hide yes)
+		)
+		(property "Datasheet" ""
+			(at 162.56 127.0 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+			(hide yes)
+		)
+		(property "Description" "Resistor"
+			(at 162.56 127.0 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+			(hide yes)
+		)
+		(instances
+			(project ""
+				(path "/97c20491-50e8-4a03-a93d-6407cc3ba9a0"
+					(reference "R23")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 162.56 120.65) (xy 162.56 123.19)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "21f9bdd6-8f5f-4669-9bd5-7e9f3f074155")
+	)
+	(wire
+		(pts
+			(xy 162.56 130.81) (xy 162.56 135.89)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "f0773365-2e54-4c17-bba0-927500ebd837")
+	)
+	(label "IN3"
+		(at 162.56 135.89 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "89631c06-4190-44d0-b87f-5ede6113ed56")
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 175.26 127.0 0)
+		(unit 1)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "0142d297-f66f-42ba-8d39-9066d46d4015")
+		(property "Reference" "R24"
+			(at 177.292 127.0 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "1k"
+			(at 175.26 127.0 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_1206_3216Metric_Pad1.30x1.75mm_HandSolder"
+			(at 173.482 127.0 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+			(hide yes)
+		)
+		(property "Datasheet" ""
+			(at 175.26 127.0 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+			(hide yes)
+		)
+		(property "Description" "Resistor"
+			(at 175.26 127.0 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+			(hide yes)
+		)
+		(instances
+			(project ""
+				(path "/97c20491-50e8-4a03-a93d-6407cc3ba9a0"
+					(reference "R24")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 175.26 120.65) (xy 175.26 123.19)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "b7d0ee2b-700e-45d0-aeec-09bcfdb02d0b")
+	)
+	(wire
+		(pts
+			(xy 175.26 130.81) (xy 175.26 135.89)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "b6bb3f0d-e024-4b21-8a44-6c62ada62733")
+	)
+	(label "IN4"
+		(at 175.26 135.89 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "cc33c9fd-74e1-4567-9a97-20581681aa90")
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 187.96 127.0 0)
+		(unit 1)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "f20275ab-0040-4235-93bf-1526566c6af7")
+		(property "Reference" "R25"
+			(at 189.992 127.0 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "1k"
+			(at 187.96 127.0 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_1206_3216Metric_Pad1.30x1.75mm_HandSolder"
+			(at 186.182 127.0 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+			(hide yes)
+		)
+		(property "Datasheet" ""
+			(at 187.96 127.0 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+			(hide yes)
+		)
+		(property "Description" "Resistor"
+			(at 187.96 127.0 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+			(hide yes)
+		)
+		(instances
+			(project ""
+				(path "/97c20491-50e8-4a03-a93d-6407cc3ba9a0"
+					(reference "R25")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 187.96 120.65) (xy 187.96 123.19)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "6d514b69-9643-4ffe-a2ab-fed5df898b5a")
+	)
+	(wire
+		(pts
+			(xy 187.96 130.81) (xy 187.96 135.89)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "a6bef7d4-a824-4a82-8659-d2bd50968770")
+	)
+	(label "IN5"
+		(at 187.96 135.89 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "bce76635-733b-4642-a3bf-1a5fd150f4f0")
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 200.66 127.0 0)
+		(unit 1)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "48774fea-0397-4814-a7fd-4ca1a58bd797")
+		(property "Reference" "R26"
+			(at 202.692 127.0 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "1k"
+			(at 200.66 127.0 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_1206_3216Metric_Pad1.30x1.75mm_HandSolder"
+			(at 198.882 127.0 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+			(hide yes)
+		)
+		(property "Datasheet" ""
+			(at 200.66 127.0 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+			(hide yes)
+		)
+		(property "Description" "Resistor"
+			(at 200.66 127.0 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+			(hide yes)
+		)
+		(instances
+			(project ""
+				(path "/97c20491-50e8-4a03-a93d-6407cc3ba9a0"
+					(reference "R26")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 200.66 120.65) (xy 200.66 123.19)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "cda61636-3d52-41c1-a852-80346625b496")
+	)
+	(wire
+		(pts
+			(xy 200.66 130.81) (xy 200.66 135.89)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "07126953-4776-42a3-b813-701690789f57")
+	)
+	(label "IN6"
+		(at 200.66 135.89 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "bae58dbf-1ee2-473c-873b-9ba5577bbc3b")
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 213.36 127.0 0)
+		(unit 1)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "8fa01d43-49bc-4c31-aa37-05b82b8527e4")
+		(property "Reference" "R27"
+			(at 215.392 127.0 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "1k"
+			(at 213.36 127.0 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_1206_3216Metric_Pad1.30x1.75mm_HandSolder"
+			(at 211.582 127.0 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+			(hide yes)
+		)
+		(property "Datasheet" ""
+			(at 213.36 127.0 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+			(hide yes)
+		)
+		(property "Description" "Resistor"
+			(at 213.36 127.0 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+			(hide yes)
+		)
+		(instances
+			(project ""
+				(path "/97c20491-50e8-4a03-a93d-6407cc3ba9a0"
+					(reference "R27")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 213.36 120.65) (xy 213.36 123.19)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "59fafc8f-430c-497f-a09d-7e2da6b14758")
+	)
+	(wire
+		(pts
+			(xy 213.36 130.81) (xy 213.36 135.89)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "77570360-ab3a-473e-bc69-386fb33fc813")
+	)
+	(label "IN7"
+		(at 213.36 135.89 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "33b085b8-0de2-4ce0-9f6e-43f75e2cd5f5")
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 226.06 127.0 0)
+		(unit 1)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "87abb695-c4d5-44ff-9a2c-18ceb3137ae9")
+		(property "Reference" "R28"
+			(at 228.092 127.0 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "1k"
+			(at 226.06 127.0 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_1206_3216Metric_Pad1.30x1.75mm_HandSolder"
+			(at 224.282 127.0 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+			(hide yes)
+		)
+		(property "Datasheet" ""
+			(at 226.06 127.0 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+			(hide yes)
+		)
+		(property "Description" "Resistor"
+			(at 226.06 127.0 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+			(hide yes)
+		)
+		(instances
+			(project ""
+				(path "/97c20491-50e8-4a03-a93d-6407cc3ba9a0"
+					(reference "R28")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 226.06 120.65) (xy 226.06 123.19)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "acb8aa7e-e528-47af-aa05-71b04267dee0")
+	)
+	(wire
+		(pts
+			(xy 226.06 130.81) (xy 226.06 135.89)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "6dbf7281-e738-4ed3-8156-6ef0a206352a")
+	)
+	(label "IN8"
+		(at 226.06 135.89 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "396ad75a-d1e9-4e59-9152-d8078a9f6a25")
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 238.76 127.0 0)
+		(unit 1)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "2ec0c968-f950-48b7-926e-ad68d407b67a")
+		(property "Reference" "R29"
+			(at 240.792 127.0 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "1k"
+			(at 238.76 127.0 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_1206_3216Metric_Pad1.30x1.75mm_HandSolder"
+			(at 236.982 127.0 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+			(hide yes)
+		)
+		(property "Datasheet" ""
+			(at 238.76 127.0 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+			(hide yes)
+		)
+		(property "Description" "Resistor"
+			(at 238.76 127.0 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+			(hide yes)
+		)
+		(instances
+			(project ""
+				(path "/97c20491-50e8-4a03-a93d-6407cc3ba9a0"
+					(reference "R29")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 238.76 120.65) (xy 238.76 123.19)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "ce8d9e0d-6878-4243-bbfc-6ec190bcd1ff")
+	)
+	(wire
+		(pts
+			(xy 238.76 130.81) (xy 238.76 135.89)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "3c542aeb-896c-4572-975a-aeea0f0e107b")
+	)
+	(label "IN9"
+		(at 238.76 135.89 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "31ea8492-7577-4f3c-9963-5dd3e17699b0")
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 251.46 127.0 0)
+		(unit 1)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "4c2b5287-0069-46d6-9f4e-5e04a8b3715e")
+		(property "Reference" "R30"
+			(at 253.492 127.0 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "1k"
+			(at 251.46 127.0 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_1206_3216Metric_Pad1.30x1.75mm_HandSolder"
+			(at 249.682 127.0 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+			(hide yes)
+		)
+		(property "Datasheet" ""
+			(at 251.46 127.0 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+			(hide yes)
+		)
+		(property "Description" "Resistor"
+			(at 251.46 127.0 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+			(hide yes)
+		)
+		(instances
+			(project ""
+				(path "/97c20491-50e8-4a03-a93d-6407cc3ba9a0"
+					(reference "R30")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 251.46 120.65) (xy 251.46 123.19)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "a2cfd451-6b12-4d9f-bb31-52321d90c89a")
+	)
+	(wire
+		(pts
+			(xy 251.46 130.81) (xy 251.46 135.89)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "93dc7b86-ed92-436b-949d-b2dd98c94219")
+	)
+	(label "IN10"
+		(at 251.46 135.89 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "a5f99cc8-51dc-49e8-8837-106026995e45")
 	)
 )

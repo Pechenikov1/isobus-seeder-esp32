@@ -1,5 +1,5 @@
 // Изводи на джойстика.
-//  * ESP32-S3: THT платката (ESP32S3_Tractor_Controller rev B) – основният вариант.
+//  * ESP32-S3: платката AUX-N WROOM-1 или THT платката (ESP32S3_Tractor_Controller rev B) – същите изводи.
 //  * ESP32 (класически, напр. ESP32-WROOM-32 DevKit): за проби с отделен CAN модул и бутони към маса.
 // Чипът се избира с  idf.py set-target esp32s3 | esp32
 #pragma once
@@ -12,7 +12,7 @@
 namespace board
 {
 #if CONFIG_IDF_TARGET_ESP32S3
-	/// IN1..IN10 на THT платката – през оптрони, активни при 0 (бутонът свързва клемата към маса)
+	/// IN1..IN10 – активни при 0 (бутонът свързва клемата към маса; на THT платката през оптрони)
 	constexpr std::array<gpio_num_t, 10> BUTTON_PINS = {
 		GPIO_NUM_4, ///< IN1  – бутон 1
 		GPIO_NUM_5, ///< IN2  – бутон 2
@@ -31,9 +31,12 @@ namespace board
 		GPIO_NUM_1, GPIO_NUM_2, GPIO_NUM_42, GPIO_NUM_41, GPIO_NUM_40, GPIO_NUM_39, GPIO_NUM_47, GPIO_NUM_21,
 	};
 
-	/// CAN модул SN65HVD230: TX -> GPIO17, RX -> GPIO18
+	/// CAN SN65HVD230: TX -> GPIO17, RX -> GPIO18
 	constexpr gpio_num_t CAN_TX_PIN = GPIO_NUM_17;
 	constexpr gpio_num_t CAN_RX_PIN = GPIO_NUM_18;
+
+	/// Светодиод за състояние D6 (AUX-N WROOM-1), свети при 1
+	constexpr gpio_num_t STATUS_LED_PIN = GPIO_NUM_48;
 
 #elif CONFIG_IDF_TARGET_ESP32
 	/// Класически ESP32 (WROOM-32): бутоните са директно между GPIO и маса (вътрешен pull-up).
@@ -57,6 +60,9 @@ namespace board
 	/// CAN модул SN65HVD230: TX -> GPIO17, RX -> GPIO18 (на WROVER с PSRAM GPIO16/17 са заети – тогава сменете)
 	constexpr gpio_num_t CAN_TX_PIN = GPIO_NUM_17;
 	constexpr gpio_num_t CAN_RX_PIN = GPIO_NUM_18;
+
+	/// Няма светодиод за състояние
+	constexpr gpio_num_t STATUS_LED_PIN = GPIO_NUM_NC;
 
 #else
 #error "Поддържани чипове: ESP32-S3 (THT платката) и ESP32"

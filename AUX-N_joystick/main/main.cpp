@@ -1,10 +1,11 @@
-// AUX-N джойстик за ISOBUS – ESP32-S3 на THT платката.
+// AUX-N джойстик за ISOBUS – ESP32-S3 (платка AUX-N WROOM-1 или THT платката).
 // 10 бутона на входовете IN1..IN10 -> AUX-N входове. Кой бутон какво прави се задава на терминала.
 
 #include "board.hpp"
 #include "buttons.hpp"
 #include "joystick_ids.hpp"
 #include "joystick_protocol.hpp"
+#include "status_led.hpp"
 
 #include "isobus/hardware_integration/can_hardware_interface.hpp"
 #include "isobus/hardware_integration/twai_plugin.hpp"
@@ -148,8 +149,15 @@ namespace
 		gpio_config_t inConfig = {};
 		inConfig.pin_bit_mask = inMask;
 		inConfig.mode = GPIO_MODE_INPUT;
-		inConfig.pull_up_en = GPIO_PULLUP_ENABLE; // външните 10k са на платката, вътрешните са резерв
+		inConfig.pull_up_en = GPIO_PULLUP_ENABLE; // външните pull-up са на платката, вътрешните са резерв
 		gpio_config(&inConfig);
+
+		if (GPIO_NUM_NC != board::STATUS_LED_PIN)
+		{
+			gpio_reset_pin(board::STATUS_LED_PIN);
+			gpio_set_level(board::STATUS_LED_PIN, 0);
+			gpio_set_direction(board::STATUS_LED_PIN, GPIO_MODE_OUTPUT);
+		}
 	}
 
 	/// Пряк режим: състоянието на бутоните като собствено съобщение до всички (на 100 ms и при промяна)
@@ -258,12 +266,14 @@ namespace
 		return std::string(text, 7);
 	}
 
-	void check_can_bus()
+	/// Възстановява CAN след bus-off. Връща false, ако CAN не работи или никой не потвърждава съобщенията.
+	bool check_can_bus()
 	{
+		constexpr std::uint32_t ERROR_PASSIVE = 128;
 		twai_status_info_t status = {};
 		if (ESP_OK != twai_get_status_info(&status))
 		{
-			return;
+			return false;
 		}
 		if (TWAI_STATE_BUS_OFF == status.state)
 		{
@@ -273,6 +283,15 @@ namespace
 		else if (TWAI_STATE_STOPPED == status.state)
 		{
 			twai_start();
+		}
+		return (TWAI_STATE_RUNNING == status.state) && (status.tx_error_counter < ERROR_PASSIVE) && (status.rx_error_counter < ERROR_PASSIVE);
+	}
+
+	void update_status_led(bool canOk, bool connected, std::uint32_t nowMs)
+	{
+		if (GPIO_NUM_NC != board::STATUS_LED_PIN)
+		{
+			gpio_set_level(board::STATUS_LED_PIN, status_led::is_on(status_led::state(canOk, connected), nowMs) ? 1 : 0);
 		}
 	}
 } // namespace
@@ -327,7 +346,8 @@ extern "C" void app_main()
 	ESP_LOGI(TAG, "ISOBUS стартиран, %d бутона, пул %u B", joystick_ids::BUTTON_COUNT, static_cast<unsigned>(poolSize));
 
 	bool wasConnected = false;
-	std::uint32_t lastCanCheckMs = 0;
+	bool canOk = check_can_bus();
+	std::uint32_t lastCanCheckMs = now_ms();
 	while (true)
 	{
 		const bool connected = vtConnected.load();
@@ -345,8 +365,9 @@ extern "C" void app_main()
 		if ((now - lastCanCheckMs) >= 1000)
 		{
 			lastCanCheckMs = now;
-			check_can_bus();
+			canOk = check_can_bus();
 		}
+		update_status_led(canOk, connected, now);
 		vTaskDelay(pdMS_TO_TICKS(50));
 	}
 }

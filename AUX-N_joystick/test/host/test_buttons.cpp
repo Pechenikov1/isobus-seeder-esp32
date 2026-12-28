@@ -1,5 +1,6 @@
 // Тест на бутоните: филтър и стойности за AUX-N.
 #include "buttons.hpp"
+#include "status_led.hpp"
 
 #include <cstdio>
 
@@ -101,6 +102,24 @@ int main()
 			}
 		}
 		CHECK(v1 == 0 && v2 == 2);
+	}
+
+	std::printf("status LED: fault fast, searching slow, connected steady\n");
+	{
+		using status_led::State;
+		CHECK(status_led::state(false, true) == State::CanFault);
+		CHECK(status_led::state(true, false) == State::Searching);
+		CHECK(status_led::state(true, true) == State::Connected);
+		int fast = 0;
+		int slow = 0;
+		for (std::uint32_t t = 50; t < 2000; t += 50) // както основният цикъл
+		{
+			CHECK(status_led::is_on(State::Connected, t));
+			fast += status_led::is_on(State::CanFault, t) != status_led::is_on(State::CanFault, t - 50);
+			slow += status_led::is_on(State::Searching, t) != status_led::is_on(State::Searching, t - 50);
+		}
+		CHECK(fast == 19);
+		CHECK(slow == 3);
 	}
 
 	if (0 == failures)
