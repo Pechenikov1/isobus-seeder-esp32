@@ -12,7 +12,7 @@
 | [`AUX-N_joystick/`](AUX-N_joystick) | AUX-N джойстик за кабината – отделен фърмуер, 10 бутона (платка AUX-N WROOM-1 или THT) – виж [AUX-N_joystick/README.md](AUX-N_joystick/README.md) |
 | [`hardware/SMD_ESP32S3_N16R8/`](hardware/SMD_ESP32S3_N16R8) | Платка с ESP32-S3-WROOM-1-N16R8, MCP2562, SMD елементи – rev A (поръчана) – KiCad, Gerber, BOM, JLCPCB, шаблон за паста |
 | [`hardware/SMD_ESP32S3_N16R8_rev_B/`](hardware/SMD_ESP32S3_N16R8_rev_B) | Същата платка, rev B: + D7 NUP2105L (TVS защита на CAN-H/CAN-L) – KiCad, Gerber, BOM, JLCPCB, шаблон за паста |
-| [`hardware/AUX-N_Joystick_WROOM1/`](hardware/AUX-N_Joystick_WROOM1) | Малка платка за джойстика: ESP32-S3-WROOM-1, 10 входа, SN65HVD230, JST XH – rev B (непроизвеждана) – KiCad, Gerber, BOM |
+| [`hardware/AUX-N_Joystick_WROOM1/`](hardware/AUX-N_Joystick_WROOM1) | Малка платка за джойстика: ESP32-S3-WROOM-1, 10 входа, SN65HVD230, JST XH – rev C (непроизвеждана) – KiCad, Gerber, BOM |
 | [`hardware/THT_ESP32S3_DevKit/`](hardware/THT_ESP32S3_DevKit) | Платка за развойна ESP32-S3 (44 пина), THT елементи, CAN модул SN65HVD230 – KiCad, Gerber, BOM |
 
 ![SMD платка](hardware/SMD_ESP32S3_N16R8/Tractor_Controller_SMD_3D.png)
